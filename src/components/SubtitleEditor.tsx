@@ -170,7 +170,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
       const res = await fetch('/api/refine-subtitles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles, style: selectedStyle }),
+        body: JSON.stringify({ subtitles, style: selectedStyle, targetLanguage }),
       });
       const data = await res.json();
       if (!data.success) {
@@ -191,7 +191,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
     } finally {
       setIsRefining(false);
     }
-  }, [subtitles, selectedStyle, onSubtitlesChange, notify]);
+  }, [subtitles, selectedStyle, targetLanguage, onSubtitlesChange, notify]);
 
   const handleFixLeakage = useCallback(async () => {
     if (subtitles.length === 0 || leakedCount === 0) return;

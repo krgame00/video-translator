@@ -59,6 +59,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeJobIdRef = useRef<string | null>(null);
   const cancelPollResolveRef = useRef<(() => void) | null>(null);
+  const exportAbortRef = useRef<AbortController | null>(null);
 
   const stopPolling = useCallback(() => {
     if (pollIntervalRef.current) {
@@ -82,6 +83,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const handleCancelExport = useCallback(() => {
     if (!isFFmpegExporting) return;
+    exportAbortRef.current?.abort();
+    exportAbortRef.current = null;
     stopPolling();
     cancelServerJob();
     cancelPollResolveRef.current?.();
@@ -94,6 +97,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   // Leaving/unmounting the page mid-export must not leak the poll loop.
   useEffect(() => {
     return () => {
+      exportAbortRef.current?.abort();
+      exportAbortRef.current = null;
       stopPolling();
       cancelServerJob();
       cancelPollResolveRef.current?.();
@@ -141,6 +146,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       playResX: playResX || 1920,
       playResY: playResY || 1080,
       style: {
+        fontName: style.fontName || 'Itim',
         fontSize: style.fontSize,
         primaryColor: style.primaryColor,
         borderStyle: style.borderStyle,
@@ -180,6 +186,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleFFmpegExportHardsub = async () => {
     if (!selectedFile && !videoUrl) return;
 
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+
     setIsFFmpegExporting(true);
     setFfmpegStatus('กำลังเตรียมข้อมูลคำบรรยาย...');
     notify?.('Starting hardsub video export…', 'info');
@@ -191,6 +200,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const prepRes = await fetch('/api/export-hardsub?action=prepare', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           subtitles: cleanSubtitles,
           duration,
@@ -222,7 +232,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       if (selectedFile) {
         fileToSend = selectedFile;
       } else {
-        const resVid = await fetch(videoUrl!);
+        const resVid = await fetch(videoUrl!, { signal: controller.signal });
         fileToSend = await resVid.blob();
       }
 
@@ -233,6 +243,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         const { uploadId } = await uploadFileInChunks({
           file: fileToSend,
           fileName: selectedFile?.name || 'video.mp4',
+          signal: controller.signal,
           onProgress: (uploaded, total) => {
             const pct = Math.min(100, Math.round((uploaded / total) * 100));
             setFfmpegStatus(`กำลังอัปโหลดวิดีโอแบบแบ่งส่วน... ${pct}% (${(uploaded / 1048576).toFixed(0)}MB / ${(total / 1048576).toFixed(0)}MB)`);
@@ -241,7 +252,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
         const attachRes = await fetch(
           `/api/export-hardsub?action=attach&jobId=${jobId}&uploadId=${uploadId}`,
-          { method: 'POST' }
+          { method: 'POST', signal: controller.signal }
         );
         if (!attachRes.ok) {
           let errData;
@@ -254,6 +265,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/octet-stream' },
           body: fileToSend,
+          signal: controller.signal,
         });
 
         if (!uploadRes.ok) {
@@ -262,6 +274,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           throw new Error(errData?.error || `Upload failed with HTTP ${uploadRes.status}`);
         }
       }
+
+      if (controller.signal.aborted) return;
 
       setFfmpegStatus('กำลังเข้ารหัสวิดีโอด้วย FFmpeg (Server-Side)...');
 
@@ -309,7 +323,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         }, POLL_TIMEOUT_MS);
       });
 
-      if (wasCancelled) return;
+      if (wasCancelled || controller.signal.aborted) return;
 
       setFfmpegStatus('ประมวลผลเสร็จสิ้น! กำลังเริ่มดาวน์โหลด...');
 
@@ -324,10 +338,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       notify?.(`Hardsub video ready for download`, 'success');
 
     } catch (err: unknown) {
+      if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+        return;
+      }
       console.error(err);
       const errMessage = err instanceof Error ? err.message : String(err);
       notify?.(`Hardsub export error: ${errMessage}`, 'error');
     } finally {
+      exportAbortRef.current = null;
       stopPolling();
       activeJobIdRef.current = null;
       cancelPollResolveRef.current = null;

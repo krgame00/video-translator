@@ -702,10 +702,14 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Move verified temp file into the job's input path (async so a 1GB
-      // copy never blocks the event loop), then clean up session
-      await fs.promises.copyFile(rawPath, job.inPath);
-      try { await fs.promises.unlink(rawPath); } catch {}
+      // Move verified temp file into the job's input path (instant rename on
+      // same filesystem, with async copyFile fallback if cross-device)
+      try {
+        await fs.promises.rename(rawPath, job.inPath);
+      } catch {
+        await fs.promises.copyFile(rawPath, job.inPath);
+        try { await fs.promises.unlink(rawPath); } catch {}
+      }
       try { await fs.promises.unlink(sessionPath); } catch {}
 
       scheduleEncode(jobId);

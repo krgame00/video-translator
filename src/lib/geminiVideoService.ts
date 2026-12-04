@@ -9,6 +9,7 @@ import { hasLanguageLeakage, sanitizeForeignNoise } from './languageCheck';
 import { validateWordTimings, interpolateWords, distributeWordsByChars, type WordTiming } from './wordTiming';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
 
 // Type-safe interfaces for Gemini API responses
 interface GeminiRawSubtitleItem {
@@ -166,7 +167,7 @@ export async function processVideoSubtitlesFromStream(
 
   // 1. Sanitize file name to ASCII-only
   const ext = path.extname(fileName) || '.mp4';
-  const safeFileName = `video_sub_${Date.now()}${ext}`;
+  const safeFileName = `video_sub_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`;
   const tempDir = getTempRoot();
   const tempFilePath = path.join(tempDir, safeFileName);
 

@@ -153,7 +153,6 @@ export async function requestJSON<T>(opts: RequestJSONOptions): Promise<T> {
       } catch (err: unknown) {
         const error = err as GeminiLikeError;
         lastError = err;
-        modelFailureCount.set(modelName, (modelFailureCount.get(modelName) ?? 0) + 1);
 
         if (opts.signal?.aborted) throw err;
 
@@ -164,9 +163,12 @@ export async function requestJSON<T>(opts: RequestJSONOptions): Promise<T> {
 
         if (typeof error.status === 'number' && KEY_LEVEL_STATUSES.has(error.status)) {
           // This key is dead; the remaining models would fail identically.
+          // Do not penalize modelFailureCount for a rejected API key.
           console.warn(`Key ...${apiKey.slice(-6)} rejected (status ${error.status}); trying next key.`);
           break;
         }
+
+        modelFailureCount.set(modelName, (modelFailureCount.get(modelName) ?? 0) + 1);
 
         if (isRetryableError(err)) {
           console.warn(`Retryable failure with model ${modelName} on key ...${apiKey.slice(-6)}; backing off ${retryDelayMs}ms.`);

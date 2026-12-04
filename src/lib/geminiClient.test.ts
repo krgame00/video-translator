@@ -18,7 +18,7 @@ vi.mock('@google/genai', () => {
   };
 });
 
-import { requestJSON } from './geminiClient';
+import { MODELS, requestJSON } from './geminiClient';
 
 const SCHEMA = { type: 'ARRAY' } as never;
 const OK_BODY = [{ id: '1', startTime: '00:00:01.000', endTime: '00:00:02.000', originalText: 'hi', translatedText: 'สวัสดี' }];
@@ -103,5 +103,28 @@ test('requestJSON skips to the next API key on 403 key-level errors', async () =
   if (result.length !== 1) throw new Error('expected success on the second key');
   if (generateContentMock.mock.calls.length !== 2) {
     throw new Error(`expected 2 API calls (1 key-level fail + 1 success), got ${generateContentMock.mock.calls.length}`);
+  }
+});
+
+test('requestJSON does not poison primary model failure count across multiple dead keys', async () => {
+  process.env.GEMINI_API_KEY = 'dead-key-111111,dead-key-222222,good-key-333333';
+  generateContentMock
+    .mockRejectedValueOnce(errWithStatus(403, 'API_KEY_INVALID'))
+    .mockRejectedValueOnce(errWithStatus(403, 'API_KEY_INVALID'))
+    .mockResolvedValueOnce({ text: JSON.stringify(OK_BODY) });
+
+  const result = await requestJSON<typeof OK_BODY>({
+    prompt: 'test',
+    schema: SCHEMA,
+    initialRetryDelayMs: 1,
+  });
+
+  if (result.length !== 1) throw new Error('expected success on the third key');
+  if (generateContentMock.mock.calls.length !== 3) {
+    throw new Error(`expected 3 API calls, got ${generateContentMock.mock.calls.length}`);
+  }
+  const thirdCallArgs = generateContentMock.mock.calls[2][0] as { model?: string };
+  if (thirdCallArgs.model !== MODELS[0]) {
+    throw new Error(`expected 3rd call to use primary model ${MODELS[0]}, got ${thirdCallArgs.model}`);
   }
 });

@@ -77,10 +77,32 @@ async function testChunkFailure() {
   console.assert(fetchMock.mock.calls.length === 2, 'must stop after the failed chunk');
 }
 
+async function testAbortUpload() {
+  fetchMock.mockClear();
+  const controller = new AbortController();
+  fetchMock
+    .mockResolvedValueOnce(jsonRes({ success: true, uploadId: 'ul_abort' }))
+    .mockImplementationOnce(async () => {
+      controller.abort();
+      return jsonRes({ success: true });
+    });
+
+  const file = new Blob([new Uint8Array(15)]); // 3 chunks of 5 bytes
+  let aborted = false;
+  try {
+    await uploadFileInChunks({ file, chunkSize: 5, signal: controller.signal });
+  } catch (e) {
+    aborted = e instanceof Error && e.name === 'AbortError';
+  }
+  console.assert(aborted, 'aborting mid-upload must throw AbortError');
+  console.assert(fetchMock.mock.calls.length === 2, `must stop remaining chunks on abort (got ${fetchMock.mock.calls.length})`);
+}
+
 async function testChunkedUploader() {
   await testHappyPath();
   await testInitFailure();
   await testChunkFailure();
+  await testAbortUpload();
   console.log('✅ chunkedUploader unit tests passed successfully!');
 }
 

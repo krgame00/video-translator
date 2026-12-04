@@ -80,8 +80,8 @@ export async function POST(req: NextRequest) {
       const body = (await readJsonBody(req)) as { fileName?: string; totalSize?: number };
       const { fileName, totalSize } = body;
 
-      if (!fileName || typeof totalSize !== 'number') {
-        throw new HttpError(400, 'Missing fileName or totalSize.');
+      if (!fileName || typeof totalSize !== 'number' || !Number.isInteger(totalSize) || totalSize <= 0) {
+        throw new HttpError(400, 'Missing or invalid fileName or totalSize.');
       }
 
       if (!isAllowedUploadFileName(fileName)) {

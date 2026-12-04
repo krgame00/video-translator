@@ -2,6 +2,28 @@
 
 ## Current Status & Verification Log
 
+### [2026-12-04] SYSTEM AUDIT BUG FIXES & HARDENING — VERIFIED WORKING
+- **Status**: `VERIFIED WORKING` — Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors, 0 warnings), vitest ✅ 80/80 passed (25 files).
+- **Fixes Applied**:
+  1. **Parallel Chunk Temp File Collision (`src/lib/geminiVideoService.ts`)**: Appended `crypto.randomBytes(6).toString('hex')` to `video_sub_${Date.now()}` so concurrent chunk requests can never overwrite or unlink each other's temp files.
+  2. **Dead-Key 401/403 Poisoning `modelFailureCount` (`src/lib/geminiClient.ts` + `src/lib/geminiClient.test.ts`)**: Moved `modelFailureCount` increment below `KEY_LEVEL_STATUSES` break so rejected API keys never penalize the primary model for subsequent valid keys. Added unit test covering 2 dead keys + 1 good key.
+  3. **Refine & SRT Translate Data Loss (`src/app/api/refine-subtitles/route.ts`, `src/app/api/translate-srt/route.ts`, `src/components/SubtitleEditor.tsx`)**: Switched from rebuilding a stripped array to merging `translatedText` by `id` onto original `subtitles`, preserving failed-batch cues, original timestamps, `words` (karaoke timings), and `source` (`speech` / `on_screen_text`). Wired `targetLanguage` end-to-end into `/api/refine-subtitles`.
+  4. **ASS Export Font & Abortable Hardsub Upload (`src/components/ExportModal.tsx`, `src/lib/chunkedUploader.ts`, `src/lib/chunkedUploader.test.ts`)**: Passed `fontName` into `buildAss` in `handleDownloadASS`, added `AbortSignal` support to `uploadFileInChunks` and all hardsub upload `fetch` calls so Cancel aborts in-flight uploads immediately. Added abort unit test.
+  5. **Upload Validation & Atomic Rename (`src/app/api/upload/route.ts`, `src/app/api/export-hardsub/route.ts`)**: Enforced positive integer `totalSize` on `/api/upload?action=init` and replaced unconditional `copyFile`+`unlink` with `rename` + `copyFile` fallback on `/api/export-hardsub?action=attach`.
+- **Verification Evidence**:
+  - `npx tsc --noEmit`: Exit 0.
+  - `npm run lint`: Exit 0 (0 errors, 0 warnings).
+  - `npm test`: 25 test files passed, 80/80 unit tests passed.
+- **Commit status**: not committed (user owns commit timing).
+
+### [2026-11-15] CHECKPOINT COMMIT `9ee9ec5` — PUSHED TO origin/main
+- **Status**: `COMMITTED & PUSHED` — `9ab769b..9ee9ec5 main -> main`; the user confirmed testing complete ("ครบหมดแล้วนะ") before the commit.
+- **One commit, two workstreams sharing the same working tree**:
+  1. **UI rebuild (this session)**: immersive half-screen editor (VideoPlayer `fill` prop, vignette xl-only, floating task banners, real per-chunk strip, glass rail 340px with Timeline + SubtitleEditor), mobile stacking flow, and the slim floating control bar (play/pause, `fmtClock` clock, pointer-capture seek drag, mute toggle, caption lifts +50px; native controls hidden in fill mode; Timeline moved from the floating capsule into the rail top).
+  2. **Parallel-writer hardsub work folded in** (the entries below that said "not committed"): NVENC encoder auto-probe + `FFMPEG_VIDEO_ENCODER` env, anamorphic SAR normalize (`scale=…,setsar=1` before `ass`), CQ 30 VBR size reduction, and the portrait stretch fix (`probeVideoDimensions` + `SET_VIDEO_DIMENSIONS` + `onVideoDimensions`). Note `.env.local` is gitignored so the encoder setting stays machine-local by design.
+- **Verification at commit time**: `npm run gate` green (tsc, eslint, vitest 25 files / 79 tests); `npm run build` green (route table printed, no errors); the pre-push hook re-ran the gate green.
+- **Commit footprint**: 13 files, +675/−97 (`git show 9ee9ec5 --stat`); `scratch/` UI prototypes remain untracked by design.
+
 ### [2026-11-15] HARDSUB EXPORT BITRATE & FILE SIZE OPTIMIZATION (CQ 30 VBR) — VERIFIED WORKING
 - **Status**: `VERIFIED WORKING` — Tested with real 1080x1920 video and Thai hardsub text. Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors), vitest ✅ 79/79 passed (25 files).
 - **Context & Problem**:
@@ -22,7 +44,7 @@
   - `npm run lint`: Exit 0.
   - `npm test`: 25 test files passed, 79/79 unit tests green.
   - Extracted frame artifact: `frame_cq30.jpg` visually verifies pristine Thai font readability.
-- **Commit status**: not committed (user owns commit timing).
+- **Commit status**: committed as `9ee9ec5` and pushed to origin/main (2026-11-15 combined checkpoint).
 
 ### [2026-11-15] ANAMORPHIC VIDEO (NON-SQUARE PIXELS SAR 9:16) SUBTITLE SQUISH FIX — VERIFIED WORKING
 - **Status**: `VERIFIED WORKING` — Tested with real anamorphic user video (`1080x1080` container with `SAR 9:16`). Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors), vitest ✅ 79/79 passed (25 files).
@@ -40,7 +62,7 @@
   - Live FFmpeg burn with `scale=1080:1920,setsar=1,ass='...'` on user's exact cue extracted to `frame_user_cue_fixed.jpg`: verified Thai text "งั้น มาช่วยตัวเองลับๆแบบ ไม่ให้ใครจับได้กันดีกว่า" is 100% round, natural, and completely free of any horizontal squish.
   - `npx tsc --noEmit`: Exit 0.
   - `npm test`: 25 test files passed, 79/79 unit tests passed.
-- **Commit status**: not committed (user owns commit timing).
+- **Commit status**: committed as `9ee9ec5` and pushed to origin/main (2026-11-15 combined checkpoint).
 
 ### [2026-11-15] HARDWARE ACCELERATION (NVIDIA GPU NVENC) ENABLED — VERIFIED WORKING
 - **Status**: `VERIFIED WORKING` — Tested with NVIDIA GeForce RTX 5050 (Driver 32.0.16.2101) + FFmpeg NVENC (`h264_nvenc`). Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors), vitest ✅ 79/79 passed (25 files).
@@ -60,7 +82,7 @@
   - `npm run lint`: Exit 0.
   - `npm test`: 25 test files passed, 79/79 unit tests green.
   - Test video encode output: `scratch/test-vertical/test_nvenc_out.mp4` successfully generated via `h264_nvenc`.
-- **Commit status**: not committed (user owns commit timing).
+- **Commit status**: committed as `9ee9ec5` and pushed to origin/main (2026-11-15 combined checkpoint).
 
 ### [2026-11-13] HARDSUB PORTRAIT VIDEO TEXT STRETCH FIX — VERIFIED WORKING (gate ✅)
 - **Status**: `VERIFIED WORKING` — tsc ✅ / eslint ✅ (0 errors) / vitest 77 tests ✅ (25 files), exit 0
@@ -74,7 +96,7 @@
   6. `src/app/page.tsx` — Wired `onVideoDimensions` callback; cleaned up 4 unused icon imports (`AlertCircle`, `AlertTriangle`, `RotateCcw`, `FileText`).
 - **Verification Evidence**: `npx tsc --noEmit` exit 0; `eslint` 0 errors; `vitest run` 77/77 tests passed (25 files). Gate clean.
 - **NOT yet manually tested** with a real portrait .mp4 export — user should test in browser at http://localhost:3001.
-- **Commit status**: not committed (user owns commit timing).
+- **Commit status**: committed as `9ee9ec5` and pushed to origin/main (2026-11-15 combined checkpoint).
 
 ### [2026-11-13] DEV SERVER LAUNCH & BROWSER VERIFICATION — VERIFIED WORKING
 - **Status**: `VERIFIED WORKING` — Next.js dev server up on port 3001 (PID 28644/23872), loaded `http://localhost:3001/` with HTTP 200, HMR connected.
@@ -106,7 +128,7 @@
 - **Mobile fix (user report: ซ้อนกันดูวิดีโอไม่ได้)**: on small screens the floating UI (banners top-16, Timeline capsule bottom-3, chunk strip) covered the video stage. Mobile now stacks everything in normal flow — video block 42svh alone, then chunk strip card, then task cards, then Timeline card, then editor rail 60svh; the floating overlay + vignette are desktop-only (`xl:`). Desktop floating geometry re-verified by measurement (stage x40 w1020 h795, rail x1060 w340 — no overlap, no stepper text, no horizontal overflow) after a parallel writer added `onVideoDimensions` (kept in my restructure).
 - **Slim control bar (user crop: ซับ + แถบเลื่อนบาง)**: in fill mode the native video controls are hidden and VideoPlayer renders its own slim glass bar at the stage bottom — play/pause, clock (`fmtClock` handles h:mm:ss), thin seek track with drag (pointer capture), mute toggle; the caption overlay lifts +50px above it. Timeline moved from the floating stage capsule into the rail top (Timeline card above SubtitleEditor on every viewport) so nothing covers the video; the old floating capsule was removed. Verified on real app at both viewports — slim bar sits directly under the caption exactly like the user's crop.
 - **Observations for later**: `hasLanguageLeakage` flagged the pure-Thai c1 cue (badge มีภาษาอื่นปน) — possible false positive worth a look; Next 16 locks one dev server per project dir (`taskkill //PID <pid> //F` then restart — Git Bash eats single-slash flags).
-- **Commit status**: not committed (user owns commit timing).
+- **Commit status**: committed as `9ee9ec5` and pushed to origin/main (2026-11-15 combined checkpoint).
 
 ### [2026-11-12] UI Redesign Prototypes (3 directions) — DESIGN DECIDED (see entry below)
 - **Status**: `PROTOTYPE COMPLETE` — throwaway mockups verified on real browser screenshots (1440×900 + 390×844 per direction); NOT production code
