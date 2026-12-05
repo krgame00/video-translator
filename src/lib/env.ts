@@ -51,6 +51,15 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().trim().min(1).max(64).optional().default('auto'),
   ),
+  WHISPER_PYTHON_PATH: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(512).optional()),
+  WHISPER_MODEL: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).max(64).optional().default('large-v3-turbo'),
+  ),
+  WHISPER_DEVICE: z.preprocess(
+    emptyToUndefined,
+    z.enum(['auto', 'cuda', 'cpu']).optional().default('auto'),
+  ),
   FFMPEG_TIMEOUT_MS: z.preprocess(
     emptyToUndefined,
     z.coerce
@@ -118,6 +127,17 @@ export const env = {
   },
   get ffmpegVideoEncoder(): string {
     return process.env.FFMPEG_VIDEO_ENCODER?.trim() || 'auto';
+  },
+  get whisperPythonPath(): string | undefined {
+    return process.env.WHISPER_PYTHON_PATH?.trim() || undefined;
+  },
+  get whisperModel(): string {
+    return process.env.WHISPER_MODEL?.trim() || 'large-v3-turbo';
+  },
+  get whisperDevice(): 'auto' | 'cuda' | 'cpu' {
+    const raw = process.env.WHISPER_DEVICE?.trim().toLowerCase();
+    if (raw === 'cuda' || raw === 'cpu' || raw === 'auto') return raw;
+    return 'auto';
   },
   /** Required by /api/cron/clean-temp when set; unset keeps the endpoint open. */
   get cronSecret(): string | undefined {

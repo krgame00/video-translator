@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { extractAudioSegment } from './audioExtractor';
+import {
+  extractAudioSegment,
+  normalizeSpeechPcm,
+  findSilenceSplitTime,
+  hasAudioEnergyInRange,
+} from './audioExtractor';
 
 function makeFakeBuffer(durationSecs: number) {
   const sampleRate = 16000;
@@ -75,5 +80,52 @@ describe('audioExtractor decoded-buffer cache', () => {
     await extractAudioSegment(file, 10, 1);
 
     expect(decodeSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Level 1 speech DSP, silence-aware VAD, and gap energy helpers', () => {
+  it('normalizeSpeechPcm boosts quiet whisper audio without clipping and leaves silence untouched', () => {
+    const quiet = new Float32Array(1600);
+    for (let i = 0; i < quiet.length; i++) {
+      quiet[i] = Math.sin(i * 0.1) * 0.02;
+    }
+    const boosted = normalizeSpeechPcm(quiet);
+    let maxQuiet = 0;
+    let maxBoosted = 0;
+    for (let i = 0; i < quiet.length; i++) {
+      maxQuiet = Math.max(maxQuiet, Math.abs(quiet[i]));
+      maxBoosted = Math.max(maxBoosted, Math.abs(boosted[i]));
+    }
+    expect(maxBoosted).toBeGreaterThan(maxQuiet * 3);
+    expect(maxBoosted).toBeLessThanOrEqual(0.95);
+
+    const silence = new Float32Array(1600);
+    const outSilence = normalizeSpeechPcm(silence);
+    expect(outSilence.every((v) => v === 0)).toBe(true);
+  });
+
+  it('findSilenceSplitTime picks the quiet valley instead of cutting through speech', () => {
+    const sampleRate = 1000;
+    const totalSecs = 130;
+    const pcm = new Float32Array(totalSecs * sampleRate);
+    // Loud speech everywhere EXCEPT a 1.5s natural pause from 106.0s to 107.5s
+    for (let i = 0; i < pcm.length; i++) {
+      const t = i / sampleRate;
+      const inPause = t >= 106.0 && t <= 107.5;
+      pcm[i] = inPause ? 0.001 : Math.sin(i * 0.2) * 0.4;
+    }
+
+    const split = findSilenceSplitTime(pcm, sampleRate, 100, 15);
+    expect(split).toBeGreaterThanOrEqual(106.0);
+    expect(split).toBeLessThanOrEqual(107.5);
+  });
+
+  it('hasAudioEnergyInRange distinguishes dead silence from audible gaps', () => {
+    const peaks = new Array(100).fill(0.01);
+    peaks[50] = 0.35;
+    peaks[51] = 0.42;
+
+    expect(hasAudioEnergyInRange(peaks, 100, 10, 30)).toBe(false);
+    expect(hasAudioEnergyInRange(peaks, 100, 48, 55)).toBe(true);
   });
 });

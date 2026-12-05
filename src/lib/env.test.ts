@@ -9,6 +9,9 @@ const KEYS = [
   'FFMPEG_PATH',
   'FFMPEG_HWACCEL',
   'FFMPEG_VIDEO_ENCODER',
+  'WHISPER_PYTHON_PATH',
+  'WHISPER_MODEL',
+  'WHISPER_DEVICE',
   'FFMPEG_TIMEOUT_MS',
   'FFMPEG_MAX_JOBS',
   'CRON_SECRET',
@@ -138,4 +141,22 @@ test('validateEnv accepts valid FFMPEG_VIDEO_ENCODER override', () => {
   process.env.FFMPEG_VIDEO_ENCODER = 'h264_nvenc';
   expect(validateEnv().FFMPEG_VIDEO_ENCODER).toBe('h264_nvenc');
   expect(env.ffmpegVideoEncoder).toBe('h264_nvenc');
+});
+
+test('validateEnv applies default Whisper config', () => {
+  const cfg = validateEnv();
+  expect(cfg.WHISPER_MODEL).toBe('large-v3-turbo');
+  expect(cfg.WHISPER_DEVICE).toBe('auto');
+  expect(env.whisperModel).toBe('large-v3-turbo');
+  expect(env.whisperDevice).toBe('auto');
+});
+
+test('validateEnv accepts valid Whisper overrides and rejects invalid device', () => {
+  process.env.WHISPER_MODEL = 'medium';
+  process.env.WHISPER_DEVICE = 'cuda';
+  expect(validateEnv().WHISPER_MODEL).toBe('medium');
+  expect(env.whisperDevice).toBe('cuda');
+
+  process.env.WHISPER_DEVICE = 'tpu';
+  expect(() => validateEnv()).toThrow(/WHISPER_DEVICE/);
 });

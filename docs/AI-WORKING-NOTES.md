@@ -2,6 +2,32 @@
 
 ## Current Status & Verification Log
 
+### [2026-12-06] SPEECH DETECTION UPGRADE: LEVEL 1 (16kHz DSP + VAD) + LEVEL 3 (HYBRID RTX 5050 WHISPER GPU) — VERIFIED WORKING
+- **Status**: `VERIFIED WORKING` — Tested live on NVIDIA GeForce RTX 5050 (`compute_cap 12.0`, Blackwell) with `faster-whisper 1.2.1`, `ctranslate2 4.9.2`, CUDA 12.9 (`float16`), and Silero VAD. Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors, 0 warnings), vitest ✅ 87/87 passed (26 files).
+- **Level 1 (Browser Speech DSP + 16kHz + Silence-Aware VAD + Energy-Aware Gap Audit)**:
+  1. `src/lib/audioExtractor.ts`:
+     - Upgraded `TARGET_SAMPLE_RATE` from `8000` to `16000` (doubles vocal frequency bandwidth up to 8kHz so whispers and crisp consonants survive).
+     - Lowered default chunk length to `100s` (~3.2MB/chunk 16kHz mono WAV) for lower drift and zero token-ceiling errors.
+     - Added Web Audio speech-enhancement DSP chain (`highpass 85Hz` -> `peaking 2.8kHz +2.5dB` -> `DynamicsCompressor`) + `normalizeSpeechPcm` RMS boost/soft-limiter so quiet whispers are clearly audible.
+     - Added `findSilenceSplitTime` (±15s lowest-RMS pause finder) so chunks split at real pauses instead of mid-word.
+     - Added `hasAudioEnergyInRange` and `extractWaveformPeaks`.
+  2. `src/app/page.tsx`: Wired `hasAudioEnergyInRange` into `autoAuditAndHealGaps` so audio-only mode skips pure dead-silence gaps, saving API quota and avoiding silence hallucinations.
+  3. `src/lib/audioExtractor.test.ts`: Expanded to 6 tests covering DSP normalization, silence-aware splitting, and gap energy filtering.
+- **Level 3 (Hybrid Local GPU Whisper ASR + Gemini Translation)**:
+  1. Local Python 3.11 venv `.venv-whisper` (gitignored): installed `faster-whisper 1.2.1`, `ctranslate2 4.9.2`, `nvidia-cublas-cu12 12.9.2.10`, `nvidia-cudnn-cu12 9.29.0.40`, `onnxruntime 1.32.0`.
+  2. `scripts/whisper_transcribe.py`: Standalone NDJSON streaming worker with automatic Windows CUDA DLL registration (`os.add_dll_directory`), `float16` Blackwell CUDA execution, Silero VAD (`threshold=0.35` to capture soft whispers), and word-pause cue splitting.
+  3. `src/lib/env.ts` & `src/lib/env.test.ts`: Added `WHISPER_PYTHON_PATH`, `WHISPER_MODEL` (default `large-v3-turbo`), and `WHISPER_DEVICE` (`auto|cuda|cpu`).
+  4. `src/lib/whisperService.ts` & `src/lib/whisperService.test.ts`: Auto-discovers `.venv-whisper`, preprocesses audio with FFmpeg vocal enhance (`highpass=f=85,afftdn=nf=-25,dynaudnorm`), streams Whisper progress, and translates Whisper segments via Gemini in 60-cue batches with 3-cue carryover context while preserving Whisper's exact millisecond timestamps.
+  5. API Routes: Added `GET /api/whisper-status` and `POST /api/video-translate-hybrid` (supports both direct `FormData` and `/api/upload` chunked `uploadId` for >50MB files).
+  6. `src/app/page.tsx`: Added `Whisper GPU` toggle pill in header (auto-enabled when local GPU Whisper is detected, falls back cleanly to Level 1 Cloud Gemini when toggled off or deployed on Vercel). When OCR is also enabled, runs silent-gap OCR audit on top of Whisper speech cues.
+- **Verification Evidence**:
+  - Live GPU check: `.\.venv-whisper\Scripts\python.exe scripts\whisper_transcribe.py --check` -> `{"available": true, "device": "cuda", "computeType": "float16", "model": "large-v3-turbo", "ctranslate2": "4.9.2", "fasterWhisper": "1.2.1"}`.
+  - Live GPU transcribe on `scratch\test-vertical\anamorphic_sample.mp4`: Exit 0 on RTX 5050 (`device: "cuda"`, model `large-v3-turbo` cached, returned millisecond word timestamps).
+  - `npx tsc --noEmit`: Exit 0.
+  - `npm run lint`: Exit 0 (0 errors, 0 warnings).
+  - `npm test`: 26 test files passed, 87/87 unit tests passed.
+- **Commit status**: not committed (user owns commit timing).
+
 ### [2026-12-04] SYSTEM AUDIT BUG FIXES & HARDENING — VERIFIED WORKING
 - **Status**: `VERIFIED WORKING` — Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors, 0 warnings), vitest ✅ 80/80 passed (25 files).
 - **Fixes Applied**:

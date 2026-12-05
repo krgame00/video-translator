@@ -17,17 +17,168 @@ export interface ExtractionResult {
 const PEAK_POINTS = 600;
 
 /**
- * Gemini charges audio by CONTENT, not duration: the token ceiling is hit by
- * dense speech long before a quiet stretch of the same length (measured on the
- * same video — 42s at offset 0 passed, the same 42s at offset 60 failed with
- * "input token count exceeds the maximum").
- *
- * 8kHz mono halves the payload versus 16kHz and still transcribes speech
- * accurately (verified against real dialogue), which buys roughly 2x the
- * seconds per request. Paired with the 150s chunk this keeps every request
- * inside the 1M-token limit for ordinary content.
+ * 16kHz mono is the standard ASR sample rate: preserves consonants and whispers
+ * up to 8kHz (double the 4kHz ceiling of 8kHz audio). Paired with 100s silence-
+ * aware chunks (~3.2MB WAV per chunk) this stays safely inside Gemini's 1M-token
+ * input ceiling while delivering markedly sharper speech recognition.
  */
-const TARGET_SAMPLE_RATE = 8000;
+export const TARGET_SAMPLE_RATE = 16000;
+export const DEFAULT_CHUNK_DURATION_SECS = 100;
+
+/**
+ * Connects a Web Audio speech-enhancement chain (85Hz high-pass rumble cut,
+ * subtle 2.8kHz vocal clarity boost, and dynamics compressor to lift quiet
+ * whispers and tame loud BGM). Falls back to direct connection on minimal
+ * test mocks that do not implement filter/compressor factories.
+ */
+function connectSpeechEnhancementChain(
+  ctx: OfflineAudioContext,
+  source: AudioBufferSourceNode
+): void {
+  if (
+    typeof ctx.createBiquadFilter === 'function' &&
+    typeof ctx.createDynamicsCompressor === 'function'
+  ) {
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 85;
+    highpass.Q.value = 0.7;
+
+    const presence = ctx.createBiquadFilter();
+    presence.type = 'peaking';
+    presence.frequency.value = 2800;
+    presence.Q.value = 0.9;
+    presence.gain.value = 2.5;
+
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -26;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.005;
+    compressor.release.value = 0.15;
+
+    source.connect(highpass);
+    highpass.connect(presence);
+    presence.connect(compressor);
+    compressor.connect(ctx.destination);
+    return;
+  }
+  source.connect(ctx.destination);
+}
+
+/**
+ * Normalizes rendered mono speech PCM toward a comfortable RMS target (~0.12)
+ * with a soft limiter ceiling (0.95) so quiet whispers become clearly audible
+ * without clipping loud peaks. Dead silence (RMS < 1e-4) is left untouched.
+ */
+export function normalizeSpeechPcm(samples: Float32Array): Float32Array {
+  if (samples.length === 0) return samples;
+
+  let sumSq = 0;
+  let activeCount = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i];
+    const abs = Math.abs(v);
+    if (abs > 0.002) {
+      sumSq += v * v;
+      activeCount++;
+    }
+  }
+  if (activeCount === 0) return samples;
+
+  const rms = Math.sqrt(sumSq / activeCount);
+  if (!Number.isFinite(rms) || rms < 1e-4) return samples;
+
+  const targetRms = 0.12;
+  const gain = Math.min(6.0, Math.max(0.5, targetRms / rms));
+  if (Math.abs(gain - 1) < 0.05) return samples;
+
+  const out = new Float32Array(samples.length);
+  const ceiling = 0.95;
+  for (let i = 0; i < samples.length; i++) {
+    const scaled = samples[i] * gain;
+    out[i] = Math.abs(scaled) > ceiling ? Math.tanh(scaled) * ceiling : scaled;
+  }
+  return out;
+}
+
+/**
+ * Scans a window [targetSec - windowRadiusSecs, targetSec + windowRadiusSecs]
+ * for the quietest speech pause (lowest 250ms RMS energy) so chunks split at
+ * natural silences instead of slicing mid-word.
+ */
+export function findSilenceSplitTime(
+  channelData: Float32Array,
+  sampleRate: number,
+  targetSec: number,
+  windowRadiusSecs: number = 15
+): number {
+  if (channelData.length === 0 || sampleRate <= 0) return targetSec;
+
+  const totalSecs = channelData.length / sampleRate;
+  const clampedTarget = Math.max(0, Math.min(totalSecs, targetSec));
+  const frameSecs = 0.25;
+  const hopSecs = 0.1;
+  const frameLen = Math.max(1, Math.floor(frameSecs * sampleRate));
+  const hopLen = Math.max(1, Math.floor(hopSecs * sampleRate));
+
+  const searchStart = Math.max(0, Math.floor((clampedTarget - windowRadiusSecs) * sampleRate));
+  const searchEnd = Math.min(
+    channelData.length - frameLen,
+    Math.floor((clampedTarget + windowRadiusSecs) * sampleRate)
+  );
+  if (searchEnd <= searchStart) return clampedTarget;
+
+  let bestScore = Infinity;
+  let bestMidSec = clampedTarget;
+  const stride = Math.max(1, Math.floor(frameLen / 128));
+
+  for (let pos = searchStart; pos <= searchEnd; pos += hopLen) {
+    let sumSq = 0;
+    let count = 0;
+    const end = pos + frameLen;
+    for (let i = pos; i < end; i += stride) {
+      const v = channelData[i];
+      sumSq += v * v;
+      count++;
+    }
+    const rms = count > 0 ? Math.sqrt(sumSq / count) : 0;
+    const midSec = (pos + frameLen / 2) / sampleRate;
+    // Slight distance tie-breaker so among equally quiet frames we stay near targetSec
+    const distPenalty = (Math.abs(midSec - clampedTarget) / Math.max(1, windowRadiusSecs)) * 0.002;
+    const score = rms + distPenalty;
+    if (score < bestScore) {
+      bestScore = score;
+      bestMidSec = midSec;
+    }
+  }
+
+  return Number(bestMidSec.toFixed(3));
+}
+
+/**
+ * Checks whether normalized waveform peaks (0..1) contain audible energy
+ * inside [startTime, endTime]. Lets auto gap-audit skip pure dead-silence
+ * spans and focus quota on gaps where voice energy is actually present.
+ */
+export function hasAudioEnergyInRange(
+  peaks: number[],
+  totalDuration: number,
+  startTime: number,
+  endTime: number,
+  threshold: number = 0.06
+): boolean {
+  if (!peaks || peaks.length === 0 || totalDuration <= 0) return true;
+  const startIdx = Math.max(0, Math.floor((startTime / totalDuration) * peaks.length));
+  const endIdx = Math.min(peaks.length - 1, Math.ceil((endTime / totalDuration) * peaks.length));
+  if (endIdx < startIdx) return false;
+
+  let maxPeak = 0;
+  for (let i = startIdx; i <= endIdx; i++) {
+    if (peaks[i] > maxPeak) maxPeak = peaks[i];
+  }
+  return maxPeak >= threshold;
+}
 
 /** Resolves the OfflineAudioContext constructor across browser variants. */
 function getOfflineAudioContextCtor(): typeof OfflineAudioContext {
@@ -77,8 +228,20 @@ async function decodeFileAudio(file: File): Promise<AudioBuffer> {
 }
 
 /**
+ * Extracts lightweight waveform peaks from a media file without encoding WAV
+ * chunks (used by Hybrid Whisper GPU mode so the Timeline waveform renders).
+ */
+export async function extractWaveformPeaks(file: File): Promise<number[]> {
+  const audioBuffer = await decodeFileAudio(file);
+  const channelData = audioBuffer.getChannelData(0);
+  const rawPeaks = downsamplePeaks(channelData, Math.max(16, PEAK_POINTS));
+  return normalizePeaks(rawPeaks);
+}
+
+/**
  * Extracts a specific audio slice [startTime, startTime + durationSecs] from a media file.
- * Used for targeted gap repair without re-reading or re-translating the entire video.
+ * Applies speech enhancement DSP + RMS normalization so targeted gap repair
+ * captures quiet whispers and soft speech reliably.
  */
 export async function extractAudioSegment(
   file: File,
@@ -96,18 +259,20 @@ export async function extractAudioSegment(
   const offlineCtx = new (getOfflineAudioContextCtor())(1, targetLength, targetSampleRate);
   const source = offlineCtx.createBufferSource();
   source.buffer = audioBuffer;
-  source.connect(offlineCtx.destination);
+  connectSpeechEnhancementChain(offlineCtx, source);
   source.start(0, clampedStart, clampedDuration);
   const rendered = await offlineCtx.startRendering();
+  const normalized = normalizeSpeechPcm(rendered.getChannelData(0));
 
-  return encodeWAV(rendered.getChannelData(0), targetSampleRate);
+  return encodeWAV(normalized, targetSampleRate);
 }
 
-// Default chunk length: 150s of 16kHz mono WAV ≈ 4.7MB, safely inside
-// Gemini's 1M-token input limit (300s ≈ 9.4MB overflows it).
+// Default chunk length: 100s of 16kHz mono WAV ≈ 3.2MB, safely inside
+// Gemini's 1M-token input limit while providing 16kHz ASR clarity and
+// silence-aware split boundaries.
 export async function extractAudioChunks(
   file: File,
-  chunkDurationSecs: number = 150
+  chunkDurationSecs: number = DEFAULT_CHUNK_DURATION_SECS
 ): Promise<ExtractionResult> {
   let audioBuffer: AudioBuffer;
 
@@ -129,18 +294,18 @@ export async function extractAudioChunks(
 
   const renderSegment = async (chunkStart: number, chunkLenSecs: number): Promise<Float32Array> => {
     const targetLength = Math.ceil(chunkLenSecs * targetSampleRate);
-    const offlineCtx = new OfflineAudioContext(1, targetLength, targetSampleRate);
+    const offlineCtx = new (getOfflineAudioContextCtor())(1, targetLength, targetSampleRate);
     const source = offlineCtx.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(offlineCtx.destination);
+    connectSpeechEnhancementChain(offlineCtx, source);
     source.start(0, chunkStart, chunkLenSecs);
     const rendered = await offlineCtx.startRendering();
-    return rendered.getChannelData(0);
+    return normalizeSpeechPcm(rendered.getChannelData(0));
   };
 
   // Single short clip: render once in full, reuse this decode (the old path
   // re-loaded and re-decoded the entire file a second time).
-  if (duration <= chunkDurationSecs + 30) {
+  if (duration <= chunkDurationSecs + 25) {
     const samples = await renderSegment(0, duration);
     rawPeaks.push(...downsamplePeaks(samples, Math.max(16, PEAK_POINTS)));
     const blob = encodeWAV(samples, targetSampleRate);
@@ -150,16 +315,30 @@ export async function extractAudioChunks(
     };
   }
 
-  const numChunks = Math.ceil(duration / chunkDurationSecs);
-  const chunks: AudioChunk[] = [];
-  const OVERLAP_SECS = 1.5; // 1.5 seconds overlap to prevent cutting words mid-way
+  // Silence-aware chunk splitting: look ±15s around each nominal boundary for
+  // the quietest pause so sentences are not sliced mid-word.
+  const fullChannel = audioBuffer.getChannelData(0);
+  const splitBoundaries: number[] = [0];
+  let cursor = 0;
+  const minAdvance = Math.max(20, chunkDurationSecs * 0.55);
+  while (cursor + chunkDurationSecs + 20 < duration) {
+    const target = cursor + chunkDurationSecs;
+    const rawSplit = findSilenceSplitTime(fullChannel, audioBuffer.sampleRate, target, 15);
+    const safeSplit = Math.min(duration - 5, Math.max(cursor + minAdvance, rawSplit));
+    splitBoundaries.push(safeSplit);
+    cursor = safeSplit;
+  }
+  splitBoundaries.push(duration);
 
-  for (let i = 0; i < numChunks; i++) {
-    const chunkStart = i * chunkDurationSecs;
-    const chunkEnd = Math.min(
-      duration,
-      i === numChunks - 1 ? duration : (i + 1) * chunkDurationSecs + OVERLAP_SECS
-    );
+  const chunks: AudioChunk[] = [];
+  const OVERLAP_SECS = 1.0; // 1.0s safety overlap around natural speech pause
+
+  for (let i = 0; i < splitBoundaries.length - 1; i++) {
+    const chunkStart = splitBoundaries[i];
+    const isLast = i === splitBoundaries.length - 2;
+    const chunkEnd = isLast
+      ? duration
+      : Math.min(duration, splitBoundaries[i + 1] + OVERLAP_SECS);
     const chunkLenSecs = chunkEnd - chunkStart;
 
     if (chunkLenSecs <= 0) continue;

@@ -6,9 +6,10 @@ import { Timeline } from '@/components/Timeline';
 import { SubtitleEditor } from '@/components/SubtitleEditor';
 import { ExportModal } from '@/components/ExportModal';
 import { LanguageSelect } from '@/components/LanguageSelect';
-import { Upload, Download, Video, Clock, XCircle, HelpCircle, Film, Sparkles, Undo2, Redo2, MicVocal } from 'lucide-react';
+import { Upload, Download, Video, Clock, XCircle, HelpCircle, Film, Sparkles, Undo2, Redo2, MicVocal, Cpu } from 'lucide-react';
 
-import { extractAudioChunks, extractAudioSegment, type AudioChunk } from '@/lib/audioExtractor';
+import { extractAudioChunks, extractAudioSegment, extractWaveformPeaks, hasAudioEnergyInRange, type AudioChunk } from '@/lib/audioExtractor';
+import { uploadFileInChunks } from '@/lib/chunkedUploader';
 import { extractVideoFrames } from '@/lib/videoFrameExtractor';
 import { mergeChunkSubtitles, sanitizeAndFixOverlaps, isNearBoundaryDuplicate } from '@/lib/srtFormatter';
 import { findActiveSubtitle, findSubtitleGaps } from '@/lib/subtitleUtils';
@@ -21,6 +22,7 @@ import { saveVideoToStorage, loadVideoFromStorage } from '@/lib/videoStorage';
 const SUBTITLES_STORAGE_KEY = 'video_translator_subtitles';
 const KARAOKE_STORAGE_KEY = 'karaoke_enabled';
 const ON_SCREEN_TEXT_STORAGE_KEY = 'on_screen_text_enabled';
+const WHISPER_GPU_STORAGE_KEY = 'whisper_gpu_enabled';
 // Text-edit bursts within this window collapse into one undo step.
 const HISTORY_BURST_MS = 800;
 
@@ -39,6 +41,13 @@ export default function Home() {
   const [karaokeEnabled, setKaraokeEnabled] = useState(false);
   // Full video OCR for on-screen text/captions (enabled by default for complete capture)
   const [includeOnScreenText, setIncludeOnScreenText] = useState(true);
+  // Local Hybrid GPU Whisper ASR + Gemini Translation (auto-detected via /api/whisper-status)
+  const [whisperStatus, setWhisperStatus] = useState<{
+    available: boolean;
+    device?: 'cuda' | 'cpu';
+    model?: string;
+  }>({ available: false });
+  const [whisperGpuEnabled, setWhisperGpuEnabled] = useState(true);
   // Waveform peaks computed during audio extraction — the Timeline reuses
   // them instead of re-reading and re-decoding the whole file a second time.
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
@@ -72,6 +81,19 @@ export default function Home() {
         const el = document.createElement('style');
         el.textContent = css;
         document.head.appendChild(el);
+      })
+      .catch(() => {});
+
+    fetch('/api/whisper-status')
+      .then((r) => r.json())
+      .then((data: { available?: boolean; device?: 'cuda' | 'cpu'; model?: string }) => {
+        if (data && data.available) {
+          setWhisperStatus({
+            available: true,
+            device: data.device,
+            model: data.model,
+          });
+        }
       })
       .catch(() => {});
   }, []);
@@ -174,6 +196,8 @@ export default function Home() {
       setKaraokeEnabled(localStorage.getItem(KARAOKE_STORAGE_KEY) === '1');
       const savedOcr = localStorage.getItem(ON_SCREEN_TEXT_STORAGE_KEY);
       setIncludeOnScreenText(savedOcr === null ? true : savedOcr === '1');
+      const savedWhisper = localStorage.getItem(WHISPER_GPU_STORAGE_KEY);
+      setWhisperGpuEnabled(savedWhisper === null ? true : savedWhisper === '1');
     });
   }, []);
 
@@ -207,6 +231,14 @@ export default function Home() {
     setIncludeOnScreenText((prev) => {
       const next = !prev;
       try { localStorage.setItem(ON_SCREEN_TEXT_STORAGE_KEY, next ? '1' : '0'); } catch {}
+      return next;
+    });
+  }, []);
+
+  const handleWhisperGpuToggle = useCallback(() => {
+    setWhisperGpuEnabled((prev) => {
+      const next = !prev;
+      try { localStorage.setItem(WHISPER_GPU_STORAGE_KEY, next ? '1' : '0'); } catch {}
       return next;
     });
   }, []);
@@ -311,7 +343,8 @@ export default function Home() {
       totalDuration: number,
       signal: AbortSignal,
       isOcr: boolean,
-      skipWindows: { start: number; end: number }[] = []
+      skipWindows: { start: number; end: number }[] = [],
+      peaks?: number[]
     ): Promise<{ subtitles: SubtitleItem[]; healedCount: number }> => {
       if (!file || totalDuration <= 15 || initialSubs.length === 0) {
         return { subtitles: initialSubs, healedCount: 0 };
@@ -321,7 +354,10 @@ export default function Home() {
         // Windows of chunks that already failed: retrying them re-translates
         // the whole span, so healing here would duplicate that work and risk
         // stacked near-duplicates.
-        .filter((g) => !skipWindows.some((w) => g.startTime < w.end && w.start < g.endTime));
+        .filter((g) => !skipWindows.some((w) => g.startTime < w.end && w.start < g.endTime))
+        // Energy-aware gap filter: in audio-only mode, skip pure dead-silence
+        // stretches so we save API quota and prevent silence hallucinations.
+        .filter((g) => isOcr || !peaks || peaks.length === 0 || hasAudioEnergyInRange(peaks, totalDuration, g.startTime, g.endTime));
       if (gaps.length === 0 || signal.aborted) {
         return { subtitles: initialSubs, healedCount: 0 };
       }
@@ -413,28 +449,162 @@ export default function Home() {
     const controller = new AbortController();
     const isVideo = selectedFile.type.startsWith('video/') || /\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(selectedFile.name);
     const ocrMode = includeOnScreenText && isVideo;
-    const estimatedSecsForRun = ocrMode
-      ? Math.max(60, Math.round((videoDuration || 600) * 0.1 + 15))
-      : estimatedTotalSecs;
+    const useHybridWhisper = whisperStatus.available && whisperGpuEnabled;
+    const estimatedSecsForRun = useHybridWhisper
+      ? Math.max(15, Math.round((videoDuration || 300) * 0.04 + 10))
+      : ocrMode
+        ? Math.max(60, Math.round((videoDuration || 600) * 0.1 + 15))
+        : estimatedTotalSecs;
 
     dispatch({ type: 'START_TRANSLATION', payload: {
       estimatedSecs: estimatedSecsForRun,
-      statusMessage: ocrMode
-        ? 'กำลังสกัดเสียงและเฟรมภาพเป็นท่อน ๆ เพื่อตรวจจับทั้งเสียงพูดและข้อความบนจอ (OCR)...'
-        : 'กำลังสกัดเฉพาะแทร็กเสียงและแบ่งท่อนเพื่อความเร็วระดับสูงสุด...',
+      statusMessage: useHybridWhisper
+        ? `กำลังส่งไฟล์เข้าสู่ระบบ Hybrid Whisper ${whisperStatus.device === 'cuda' ? 'GPU' : 'CPU'} + Gemini AI...`
+        : ocrMode
+          ? 'กำลังสกัดเสียง 16kHz (Speech DSP) และเฟรมภาพเป็นท่อน ๆ เพื่อตรวจจับทั้งเสียงพูดและข้อความบนจอ (OCR)...'
+          : 'กำลังสกัดเสียง 16kHz พร้อมปรับความชัดเสียงพูดและแบ่งท่อนตรงจังหวะเงียบ...',
       controller,
     } });
-    dispatch({ type: 'SET_TOAST', payload: { msg: 'Starting AI translation…', type: 'info' } });
+    dispatch({ type: 'SET_TOAST', payload: { msg: useHybridWhisper ? 'Starting Hybrid Whisper GPU + Gemini…' : 'Starting AI translation…', type: 'info' } });
 
     try {
-      // 300s of 16kHz mono WAV is ~9.4MB, which exceeds Gemini's 1M-token
-      // input limit (measured: 30s passes, 60s fails with "input token count
-      // exceeds the maximum"). 150s keeps every chunk well inside the limit
-      // while staying long enough for cheap per-request overhead.
+      // Level 3 Hybrid Path: Local GPU/CPU Whisper (Silero VAD + FFmpeg vocal enhance)
+      // for millisecond-accurate speech transcription + Gemini for fluent translation.
+      if (useHybridWhisper) {
+        setChunkStatuses([]);
+        // Best-effort waveform extraction in background so Timeline renders waveform
+        extractWaveformPeaks(selectedFile).then((p) => {
+          if (!controller.signal.aborted) setWaveformPeaks(p);
+        }).catch(() => {});
+
+        let hybridRes: Response;
+        const HYBRID_CHUNK_THRESHOLD = 50 * 1024 * 1024;
+        if (selectedFile.size > HYBRID_CHUNK_THRESHOLD) {
+          dispatch({
+            type: 'UPDATE_PROGRESS',
+            payload: { statusMessage: 'กำลังอัปโหลดไฟล์เข้าสู่ Whisper Engine แบบแบ่งส่วน...' },
+          });
+          const { uploadId } = await uploadFileInChunks({
+            file: selectedFile,
+            fileName: selectedFile.name,
+            signal: controller.signal,
+            onProgress: (uploaded, total) => {
+              const pct = Math.min(100, Math.round((uploaded / total) * 100));
+              dispatch({
+                type: 'UPDATE_PROGRESS',
+                payload: { statusMessage: `กำลังส่งไฟล์เข้าสู่ Whisper Engine... ${pct}%` },
+              });
+            },
+          });
+          hybridRes = await fetch('/api/video-translate-hybrid', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              uploadId,
+              targetLanguage,
+              wordTiming: karaokeEnabled,
+            }),
+            signal: controller.signal,
+          });
+        } else {
+          const fd = new FormData();
+          fd.append('file', selectedFile, selectedFile.name);
+          fd.append('targetLanguage', targetLanguage);
+          fd.append('wordTiming', karaokeEnabled ? '1' : '0');
+          hybridRes = await fetch('/api/video-translate-hybrid', {
+            method: 'POST',
+            body: fd,
+            signal: controller.signal,
+          });
+        }
+
+        const ct = hybridRes.headers.get('content-type') || '';
+        if (!hybridRes.ok && !ct.includes('application/x-ndjson')) {
+          let errMsg = `Hybrid Whisper failed (HTTP ${hybridRes.status})`;
+          try {
+            const errJson = await hybridRes.json();
+            if (errJson?.error) errMsg = errJson.error;
+          } catch {}
+          throw new Error(errMsg);
+        }
+
+        let hybridSubs: SubtitleItem[] | null = null;
+        let detectedLang = '';
+        let usedDevice = whisperStatus.device || 'gpu';
+
+        if (hybridRes.body) {
+          const reader = hybridRes.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = '';
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed) continue;
+              const ev = JSON.parse(trimmed) as {
+                type?: string;
+                message?: string;
+                subtitles?: SubtitleItem[];
+                detectedLanguage?: string;
+                device?: string;
+              };
+              if (ev.type === 'progress' && ev.message) {
+                dispatch({ type: 'UPDATE_PROGRESS', payload: { statusMessage: ev.message } });
+              } else if (ev.type === 'complete') {
+                hybridSubs = ev.subtitles || [];
+                detectedLang = ev.detectedLanguage || '';
+                if (ev.device) usedDevice = ev.device;
+              } else if (ev.type === 'error') {
+                throw new Error(ev.message || 'Hybrid Whisper transcription failed.');
+              }
+            }
+          }
+        }
+
+        if (controller.signal.aborted) return;
+        const baseSubs = hybridSubs || [];
+
+        // If OCR mode is also active on video, scan unspoken gaps (>7s) for on-screen text
+        let finalSubs = baseSubs;
+        let healedCount = 0;
+        if (ocrMode && baseSubs.length > 0) {
+          const healed = await autoAuditAndHealGaps(
+            baseSubs,
+            selectedFile,
+            videoDuration || 0,
+            controller.signal,
+            true
+          );
+          finalSubs = healed.subtitles;
+          healedCount = healed.healedCount;
+        }
+
+        if (!controller.signal.aborted) {
+          dispatch({ type: 'TRANSLATION_SUCCESS', payload: finalSubs });
+          const langTag = detectedLang ? ` · ภาษาต้นทาง ${detectedLang.toUpperCase()}` : '';
+          const ocrTag = healedCount > 0 ? ` · เติม OCR ${healedCount} จุด` : '';
+          dispatch({
+            type: 'SET_TOAST',
+            payload: {
+              msg: `ถอดเสียงด้วย Whisper ${usedDevice.toUpperCase()} + แปล Gemini สำเร็จ (${finalSubs.length} cues${langTag}${ocrTag})`,
+              type: 'success',
+            },
+          });
+        }
+        return;
+      }
+
+      // Level 1 Cloud Path: 16kHz mono + Web Audio Speech DSP + Silence-Aware
+      // 100s VAD chunks (~3.2MB/chunk) keeps every request safely inside
+      // Gemini's 1M-token input limit with sharp consonant & whisper clarity.
       let chunks: AudioChunk[];
       let extractedPeaks: number[];
       try {
-        ({ chunks, peaks: extractedPeaks } = await extractAudioChunks(selectedFile, 150));
+        ({ chunks, peaks: extractedPeaks } = await extractAudioChunks(selectedFile, 100));
       } catch (extractErr) {
         // Some videos cannot be decoded in the browser (AC3/DTS audio in MKV,
         // or no audio track at all). In OCR mode the full-file path still
@@ -530,7 +700,8 @@ export default function Home() {
               ? chunks
                   .filter((c) => failedChunks.includes(c.chunkIndex))
                   .map((c) => ({ start: c.startTime, end: c.endTime }))
-              : []
+              : [],
+            extractedPeaks
           );
 
           if (!controller.signal.aborted) {
@@ -595,7 +766,9 @@ export default function Home() {
             selectedFile,
             videoDuration || 0,
             controller.signal,
-            ocrMode
+            ocrMode,
+            [],
+            extractedPeaks
           );
 
           if (!controller.signal.aborted) {
@@ -628,7 +801,7 @@ export default function Home() {
         dispatch({ type: 'TRANSLATION_ERROR', payload: err instanceof Error ? err.message : 'An error occurred during translation.' });
       }
     }
-  }, [selectedFile, targetLanguage, estimatedTotalSecs, karaokeEnabled, includeOnScreenText, videoDuration, autoAuditAndHealGaps]);
+  }, [selectedFile, targetLanguage, estimatedTotalSecs, karaokeEnabled, includeOnScreenText, videoDuration, autoAuditAndHealGaps, whisperStatus, whisperGpuEnabled]);
 
   const handleJumpToTime = useCallback((time: number) => {
     dispatch({ type: 'SET_SEEK_TIME', payload: time });
@@ -803,6 +976,25 @@ export default function Home() {
           {/* Translation Options when a file is selected */}
           {selectedFile && (
             <div className="flex items-center gap-1 bg-zinc-950 p-0.5 rounded-lg border border-zinc-800 shrink-0">
+              {whisperStatus.available && (
+                <button
+                  onClick={handleWhisperGpuToggle}
+                  aria-pressed={whisperGpuEnabled}
+                  className={`px-2 py-1.5 rounded-md text-xs font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                    whisperGpuEnabled
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
+                  }`}
+                  title={`ถอดเสียงด้วย Whisper ${whisperStatus.device === 'cuda' ? 'GPU' : 'CPU'} (${whisperStatus.model || 'large-v3-turbo'}) + Silero VAD แล้วแปลด้วย Gemini`}
+                >
+                  <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="hidden md:inline">
+                    {whisperStatus.device === 'cuda' ? 'Whisper GPU' : 'Whisper Local'}
+                  </span>
+                  <span className="md:hidden">GPU</span>
+                </button>
+              )}
+
               <button
                 onClick={handleOnScreenTextToggle}
                 aria-pressed={includeOnScreenText}
