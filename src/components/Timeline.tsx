@@ -313,7 +313,7 @@ export const Timeline: React.FC<TimelineProps> = ({
   if (!selectedFile) return null;
 
   return (
-    <div className="bg-surface border border-border rounded-2xl p-4 space-y-2.5 select-none" style={{ borderRadius: 'var(--radius-lg)' }}>
+    <div className="bg-surface border border-border rounded-xl p-4 space-y-2.5 select-none">
       <div className="flex items-center justify-between text-xs text-zinc-400">
         <span className="font-medium text-zinc-300">Timeline</span>
         <span className="font-mono text-[11px] text-zinc-500">

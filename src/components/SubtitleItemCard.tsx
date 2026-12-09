@@ -45,7 +45,7 @@ export const SubtitleItemCard: React.FC<SubtitleItemCardProps> = React.memo(func
       className={`group relative rounded-xl border p-4 transition-all duration-200 ${
         isActive
           ? 'bg-indigo-600/10 border-indigo-500/60'
-          : 'bg-white/[.03] border-[#262c4e] hover:border-[#343c6b] hover:bg-white/[.05]'
+          : 'bg-surface-2/60 border-border hover:border-zinc-700 hover:bg-surface-2'
       }`}
     >
       <div className="flex items-center justify-between gap-2 mb-3">
@@ -53,7 +53,7 @@ export const SubtitleItemCard: React.FC<SubtitleItemCardProps> = React.memo(func
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           <button
             onClick={() => onJumpTo(item.startTime)}
-            className="flex items-center gap-1 px-3 py-2 rounded-md bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition-colors"
+            className="flex items-center gap-1 px-3 py-2 min-h-11 sm:min-h-0 rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition-colors"
             title="Jump to subtitle start time"
             aria-label={`Jump to ${item.startTime}s`}
           >
@@ -73,9 +73,9 @@ export const SubtitleItemCard: React.FC<SubtitleItemCardProps> = React.memo(func
               onChange={(e) =>
                 onUpdate({ ...item, startTime: parseFloat(e.target.value) || 0 })
               }
-              className="w-16 sm:w-14 bg-transparent text-center text-base sm:text-xs focus:outline-none focus:text-blue-400"
+              className="w-16 sm:w-14 bg-transparent text-center text-base sm:text-xs rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus:text-blue-400"
             />
-            <span className="text-zinc-600">→</span>
+            <span className="text-zinc-500">→</span>
             <input
               type="number"
               step="0.1"
@@ -86,7 +86,7 @@ export const SubtitleItemCard: React.FC<SubtitleItemCardProps> = React.memo(func
               onChange={(e) =>
                 onUpdate({ ...item, endTime: parseFloat(e.target.value) || 0 })
               }
-              className="w-16 sm:w-14 bg-transparent text-center text-base sm:text-xs focus:outline-none focus:text-blue-400"
+              className="w-16 sm:w-14 bg-transparent text-center text-base sm:text-xs rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus:text-blue-400"
             />
             <span className="text-zinc-500 text-[10px]">s</span>
           </div>
@@ -163,7 +163,7 @@ export const SubtitleItemCard: React.FC<SubtitleItemCardProps> = React.memo(func
           onChange={(e) => onUpdate({ ...item, translatedText: e.target.value, words: undefined })}
           placeholder="Translated Subtitle (Thai)"
           aria-label="Translated subtitle text"
-          className="w-full bg-zinc-950/60 border border-zinc-800/80 focus:border-blue-500/80 rounded-lg px-3 py-2 text-base sm:text-sm text-zinc-100 font-medium placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-blue-500/30 transition-all"
+          className="w-full bg-zinc-950/60 border border-zinc-800/80 focus:border-blue-500/80 rounded-lg px-3 py-2 text-base sm:text-sm text-zinc-100 font-subtitle font-medium placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition-colors"
         />
 
         <input
@@ -172,7 +172,7 @@ export const SubtitleItemCard: React.FC<SubtitleItemCardProps> = React.memo(func
           onChange={(e) => onUpdate({ ...item, originalText: e.target.value })}
           placeholder="Original Transcript"
           aria-label="Original transcript text"
-          className="w-full bg-transparent text-base sm:text-xs text-zinc-500 placeholder-zinc-700 focus:outline-none focus:text-zinc-400 transition-colors px-1 py-0.5"
+          className="w-full bg-transparent text-base sm:text-xs text-zinc-500 placeholder-zinc-500 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus:text-zinc-300 transition-colors px-1 py-0.5"
         />
       </div>
     </div>

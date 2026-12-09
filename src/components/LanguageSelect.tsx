@@ -74,7 +74,7 @@ export const LanguageSelect: React.FC<LanguageSelectProps> = ({
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 hover:text-white transition-all shadow-sm focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        className="flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-xs text-zinc-200 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         title="เลือกภาษาปลายทางสำหรับแปลซับไตเติล"
       >
         <Languages className="w-3.5 h-3.5 text-blue-400 shrink-0" />
@@ -91,7 +91,7 @@ export const LanguageSelect: React.FC<LanguageSelectProps> = ({
       {isOpen && (
         <div
           role="listbox"
-          className="absolute left-0 top-full mt-1.5 w-48 py-1.5 px-1 bg-zinc-900 border border-zinc-750 border-zinc-700/80 rounded-xl shadow-2xl z-50 animate-in fade-in-50 zoom-in-95 duration-150 backdrop-blur-xl"
+          className="absolute left-0 top-full mt-1.5 w-48 py-1.5 px-1 bg-surface-2 border border-border rounded-xl shadow-lg z-50"
         >
           <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-zinc-800/80 mb-1">
             Target Language (แปลเป็น)
@@ -108,7 +108,7 @@ export const LanguageSelect: React.FC<LanguageSelectProps> = ({
                   onChange(lang.code);
                   setIsOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left ${
+                className={`w-full flex items-center justify-between px-2.5 py-2.5 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg text-xs transition-colors cursor-pointer text-left ${
                   isSelected
                     ? 'bg-blue-600/20 text-blue-300 font-semibold'
                     : 'text-zinc-200 hover:bg-zinc-800/90 hover:text-white'

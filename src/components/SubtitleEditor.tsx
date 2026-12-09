@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import { SubtitleItem } from '@/lib/types';
 import { SubtitleItemCard } from './SubtitleItemCard';
-import { Plus, ArrowDownAZ, RefreshCw, Eye, EyeOff, Sparkles, Loader2, FileText, Languages, Search, Replace, X, AlertTriangle, Zap } from 'lucide-react';
+import { Plus, ArrowDownAZ, Eye, EyeOff, Sparkles, Loader2, FileText, Languages, Search, Replace, X, AlertTriangle, Zap } from 'lucide-react';
 import { parseSRT, sanitizeAndFixOverlaps } from '@/lib/srtFormatter';
 import { searchSubtitles, findAndReplaceSubtitles, findActiveSubtitle, splitSubtitleItem, mergeSubtitleItem, findSubtitleGaps, findGapAtTime, type SubtitleGap } from '@/lib/subtitleUtils';
 import { extractAudioSegment } from '@/lib/audioExtractor';
@@ -506,7 +506,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
           {/* Primary Action: Add Subtitle */}
           <button
             onClick={handleAddSubtitle}
-            className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs flex items-center gap-1.5 shadow-md shadow-blue-600/20 transition-all cursor-pointer shrink-0"
+            className="px-3 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-blue-500/40 hover:border-blue-400 text-blue-300 font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             title="เพิ่มซับไตเติลใหม่"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -515,7 +515,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
 
           {/* Import SRT File Button */}
           <label
-            className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 transition-all text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="px-2.5 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 transition-colors text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
             title="นำเข้าไฟล์ซับไตเติล .srt หรือ .vtt"
           >
             <FileText className="w-3.5 h-3.5 text-emerald-400" />
@@ -532,7 +532,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
           <button
             onClick={() => setAutoScroll(!autoScroll)}
             aria-pressed={autoScroll}
-            className={`p-1.5 sm:p-2 rounded-lg border text-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
+            className={`p-2.5 sm:p-2 min-h-11 sm:min-h-0 rounded-lg border text-xs flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
               autoScroll
                 ? 'bg-blue-600/10 border-blue-500/40 text-blue-400'
                 : 'bg-zinc-900 border border-zinc-800 text-zinc-500 hover:text-zinc-300'
@@ -555,7 +555,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
           {/* Sort by Timestamp */}
           <button
             onClick={handleSortByTime}
-            className="p-1.5 sm:p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-all text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="p-2.5 sm:p-2 min-h-11 sm:min-h-0 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700 transition-colors text-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
             title="เรียงซับไตเติลตามลำดับเวลา"
           >
             <ArrowDownAZ className="w-3.5 h-3.5" />
@@ -567,7 +567,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
             <button
               onClick={() => setShowFindReplace(!showFindReplace)}
               aria-pressed={showFindReplace}
-              className={`p-1.5 sm:p-2 rounded-lg border text-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
+              className={`p-2.5 sm:p-2 min-h-11 sm:min-h-0 rounded-lg border text-xs flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
                 showFindReplace
                   ? 'bg-purple-600/20 border-purple-500/50 text-purple-300'
                   : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
@@ -581,23 +581,23 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
 
           {/* AI Style Refinement Control */}
           {subtitles.length > 0 && (
-            <div className="flex items-center gap-1 bg-purple-950/40 border border-purple-500/30 p-1 rounded-xl shrink-0">
+            <div className="flex items-center gap-1 bg-purple-950/40 border border-purple-500/30 p-1 rounded-lg shrink-0">
               <select
                 value={selectedStyle}
                 onChange={(e) => setSelectedStyle(e.target.value)}
                 style={{ colorScheme: 'dark' }}
-                className="bg-transparent text-purple-300 text-xs font-medium focus:outline-none cursor-pointer px-1 max-w-[125px] sm:max-w-none"
+                className="bg-transparent text-purple-300 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded cursor-pointer px-1 min-h-9 sm:min-h-0 max-w-[125px] sm:max-w-none"
               >
-                <option value="anime" className="bg-zinc-900 text-white">🎨 อนิเมะ/มังงะ</option>
-                <option value="shorts" className="bg-zinc-900 text-white">⚡ คลิปสั้น Shorts</option>
-                <option value="business" className="bg-zinc-900 text-white">💼 ทางการ/ธุรกิจ</option>
-                <option value="vlog" className="bg-zinc-900 text-white">📹 Vlog กันเอง</option>
-                <option value="academic" className="bg-zinc-900 text-white">🎓 วิชาการ</option>
+                <option value="anime" className="bg-zinc-900 text-white">อนิเมะ/มังงะ</option>
+                <option value="shorts" className="bg-zinc-900 text-white">คลิปสั้น Shorts</option>
+                <option value="business" className="bg-zinc-900 text-white">ทางการ/ธุรกิจ</option>
+                <option value="vlog" className="bg-zinc-900 text-white">Vlog กันเอง</option>
+                <option value="academic" className="bg-zinc-900 text-white">วิชาการ</option>
               </select>
               <button
                 disabled={isRefining}
                 onClick={handleRefineSubtitles}
-                className="px-2 sm:px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium flex items-center gap-1 disabled:opacity-50 transition-colors cursor-pointer"
+                className="px-2 sm:px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium flex items-center gap-1 disabled:opacity-50 transition-colors cursor-pointer"
                 title="ขัดเกลาสำนวนและสไตล์ด้วย AI"
               >
                 {isRefining ? (
@@ -690,7 +690,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
 
       {/* Active Gap Alert & One-Click Fill Banner */}
       {activeGap && activeGap.duration >= 6 && selectedFile && (
-        <div className="mx-3 sm:mx-5 mt-2.5 p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/40 text-cyan-200 text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm animate-in fade-in">
+        <div className="mx-3 sm:mx-5 mt-2.5 p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/40 text-cyan-200 text-xs flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />
             <span className="truncate">
@@ -722,11 +722,11 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
               <button
                 disabled={isFillingGap}
                 onClick={() => handleFillGaps(allGaps)}
-                className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+                className="px-3 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-medium text-xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-50"
                 title={`แปลและซ่อมแซมทุกช่วงที่ขาด ${allGaps.length} จุดพร้อมกัน`}
               >
                 {isFillingGap ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5 fill-current" />}
-                <span>⚡ ซ่อมทุกจุดพร้อมกัน ({allGaps.length})</span>
+                <span>ซ่อมทุกจุดพร้อมกัน ({allGaps.length})</span>
               </button>
             )}
           </div>
@@ -744,13 +744,13 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                 placeholder="Search subtitles by keyword..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-8 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-blue-500"
+                className="w-full bg-zinc-950 border border-zinc-800 rounded-lg pl-9 pr-9 py-2 sm:py-1.5 text-xs text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:border-blue-500"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-white"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-lg text-zinc-400 hover:text-white"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -788,19 +788,19 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                   placeholder="Find text..."
                   value={findText}
                   onChange={(e) => setFindText(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 sm:py-1.5 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:border-purple-500"
                 />
                 <input
                   type="text"
                   placeholder="Replace with..."
                   value={replaceText}
                   onChange={(e) => setReplaceText(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 sm:py-1.5 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:border-purple-500"
                 />
                 <button
                   disabled={!findText}
                   onClick={handleExecuteReplace}
-                  className="w-full sm:w-auto px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-medium text-xs whitespace-nowrap transition-all shadow-md shadow-purple-600/20"
+                  className="w-full sm:w-auto px-4 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-medium text-xs whitespace-nowrap transition-colors"
                 >
                   Replace All
                 </button>
@@ -811,7 +811,7 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
                     type="checkbox"
                     checked={matchCase}
                     onChange={(e) => setMatchCase(e.target.checked)}
-                    className="rounded border-zinc-800 bg-zinc-900 text-purple-600 focus:ring-0"
+                    className="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-purple-600 focus-visible:ring-2 focus-visible:ring-blue-400"
                   />
                   <span>Match Case (ตรงตามอักษรพิมพ์เล็ก-ใหญ่)</span>
                 </label>
@@ -824,9 +824,9 @@ export const SubtitleEditor: React.FC<SubtitleEditorProps> = ({
       {/* List Container: virtualized so thousands of cues stay smooth */}
       {subtitles.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-zinc-500 space-y-3">
-          <RefreshCw className="w-8 h-8 opacity-40 animate-spin-slow" />
+          <FileText className="w-8 h-8 opacity-40" />
           <p className="text-sm">No subtitles generated yet.</p>
-          <p className="text-xs text-zinc-600 max-w-xs">
+          <p className="text-xs text-zinc-500 max-w-xs">
             Upload a video or import an .SRT file to start editing.
           </p>
         </div>

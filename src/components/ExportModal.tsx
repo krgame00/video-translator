@@ -8,9 +8,9 @@ import { uploadFileInChunks } from '@/lib/chunkedUploader';
 import { COLOR_OPTIONS, type SubtitleStyleSettings } from '@/lib/subtitleStyle';
 import { Download, FileText, X, Loader2, Clock, Zap, XCircle, Sparkles } from 'lucide-react';
 
-// Files above this size use chunked upload instead of a single-stream fetch
-// (avoids proxy payload limits / client memory pressure on very large videos).
-const LARGE_FILE_THRESHOLD = 100 * 1024 * 1024;
+// Files above this size use 3MB chunked upload instead of a single-stream fetch
+// (stays under reverse-proxy / serverless 4.5MB payload ceilings).
+const LARGE_FILE_THRESHOLD = 3 * 1024 * 1024;
 // Give up polling after 20 minutes so a lost job cannot poll forever.
 const POLL_TIMEOUT_MS = 20 * 60 * 1000;
 
@@ -219,7 +219,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         }),
       });
 
-      const prepData = await prepRes.json();
+      const prepText = await prepRes.text();
+      let prepData: { success?: boolean; jobId?: string; error?: string };
+      try {
+        prepData = JSON.parse(prepText) as { success?: boolean; jobId?: string; error?: string };
+      } catch {
+        if (prepRes.status === 413 || /request entity too large/i.test(prepText)) {
+          throw new Error('ข้อมูลซับไตเติลหรือคำขอใหญ่เกินลิมิตของเซิร์ฟเวอร์ (HTTP 413 Request Entity Too Large)');
+        }
+        throw new Error(prepText.trim().slice(0, 160) || `Failed to initialize export session (HTTP ${prepRes.status}).`);
+      }
       if (!prepData.success || !prepData.jobId) {
         throw new Error(prepData.error || 'Failed to initialize export session.');
       }
@@ -355,9 +364,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050507]/80 backdrop-blur-md animate-fade-in" role="dialog" aria-modal="true" aria-label="Export subtitles">
-      <div className="w-full max-w-md max-h-[88svh] overflow-y-auto custom-scrollbar bg-[#0f0f14] border border-[#232334] rounded-2xl p-4 sm:p-6 shadow-2xl space-y-6">
-        <div className="flex items-center justify-between border-b border-[#232334] pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/85" role="dialog" aria-modal="true" aria-label="Export subtitles">
+      <div className="w-full max-w-md max-h-[88svh] overflow-y-auto custom-scrollbar bg-surface-2 border border-border rounded-2xl p-4 sm:p-6 shadow-lg space-y-6">
+        <div className="flex items-center justify-between border-b border-border pb-4">
           <h3 className="text-base font-bold text-zinc-100 flex items-center gap-2">
             <Download className="w-5 h-5 text-cyan-400" />
             <span>Export Subtitles</span>
@@ -365,7 +374,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <button
             onClick={handleClose}
             aria-label="Close export dialog"
-            className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-[#161620] transition-colors"
+            className="p-2.5 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -375,7 +384,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* SRT Export Option */}
           <button
             onClick={handleDownloadSRT}
-            className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[#09090e] border border-[#232334] hover:border-cyan-500/50 hover:bg-[#12121a] transition-all text-left group"
+            className="w-full flex items-center justify-between p-3.5 rounded-xl bg-surface border border-border hover:border-cyan-500/50 hover:bg-zinc-800/40 transition-colors text-left group"
           >
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-lg bg-cyan-500/10 text-cyan-400 group-hover:scale-110 transition-transform">
@@ -392,7 +401,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           {/* VTT Export Option */}
           <button
             onClick={handleDownloadVTT}
-            className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[#09090e] border border-[#232334] hover:border-purple-500/50 hover:bg-[#12121a] transition-all text-left group"
+            className="w-full flex items-center justify-between p-3.5 rounded-xl bg-surface border border-border hover:border-purple-500/50 hover:bg-zinc-800/40 transition-colors text-left group"
           >
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400 group-hover:scale-110 transition-transform">
@@ -410,7 +419,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               onClick={handleDownloadASS}
-              className="flex items-center justify-between p-3.5 rounded-xl bg-[#09090e] border border-[#232334] hover:border-amber-500/50 hover:bg-[#12121a] transition-all text-left group"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-surface border border-border hover:border-amber-500/50 hover:bg-zinc-800/40 transition-colors text-left group"
             >
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400 group-hover:scale-110 transition-transform">
@@ -426,7 +435,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             <button
               onClick={handleDownloadTXT}
-              className="flex items-center justify-between p-3.5 rounded-xl bg-[#09090e] border border-[#232334] hover:border-zinc-500/50 hover:bg-[#12121a] transition-all text-left group"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-surface border border-border hover:border-zinc-500/50 hover:bg-zinc-800/40 transition-colors text-left group"
             >
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-lg bg-zinc-500/10 text-zinc-400 group-hover:scale-110 transition-transform">
@@ -442,7 +451,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           {/* Dynamic Style Customization Section — SHARED with the player preview */}
-          <div className="p-3.5 rounded-xl bg-[#09090e] border border-[#232334] space-y-3">
+          <div className="p-3.5 rounded-xl bg-surface border border-border space-y-3">
             <p className="text-xs font-semibold text-zinc-300 flex items-center justify-between">
               <span>Subtitle Hardsub Style (ตั้งค่าสไตล์ซับ)</span>
               <span className="text-[10px] text-emerald-400 font-normal">synced with preview</span>
@@ -456,7 +465,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   value={style.fontName || 'Itim'}
                   onChange={(e) => onStyleChange({ ...style, fontName: e.target.value })}
                   style={{ colorScheme: 'dark' }}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-zinc-100 focus:outline-none text-xs"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 min-h-11 sm:min-h-0 text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 text-xs"
                 >
                   {fonts.map((f) => (
                     <option key={f} value={f}>{f}</option>
@@ -471,7 +480,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   value={style.fontSize}
                   onChange={(e) => onStyleChange({ ...style, fontSize: Number(e.target.value) })}
                   style={{ colorScheme: 'dark' }}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-zinc-100 focus:outline-none text-xs"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 min-h-11 sm:min-h-0 text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 text-xs"
                 >
                   {[18, 22, 26].map((sz) => (
                     <option key={sz} value={sz} className="bg-zinc-900 text-zinc-100">{sz}px</option>
@@ -486,7 +495,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   value={style.primaryColor}
                   onChange={(e) => onStyleChange({ ...style, primaryColor: e.target.value })}
                   style={{ colorScheme: 'dark' }}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-zinc-100 focus:outline-none text-xs"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 min-h-11 sm:min-h-0 text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 text-xs"
                 >
                   {COLOR_OPTIONS.map((col) => (
                     <option key={col} value={col} className="bg-zinc-900 text-zinc-100">#{col}</option>
@@ -501,7 +510,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   value={style.borderStyle}
                   onChange={(e) => onStyleChange({ ...style, borderStyle: Number(e.target.value) as 1 | 4 })}
                   style={{ colorScheme: 'dark' }}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-zinc-100 focus:outline-none text-xs"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 min-h-11 sm:min-h-0 text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 text-xs"
                 >
                   <option value={4} className="bg-zinc-900 text-zinc-100">Black Box (กล่อง)</option>
                   <option value={1} className="bg-zinc-900 text-zinc-100">Outline Only (ขอบ)</option>
@@ -517,7 +526,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   value={style.position}
                   onChange={(e) => onStyleChange({ ...style, position: e.target.value as 'top' | 'middle' | 'bottom' })}
                   style={{ colorScheme: 'dark' }}
-                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1 text-zinc-100 focus:outline-none text-xs capitalize"
+                  className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 min-h-11 sm:min-h-0 text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 text-xs capitalize"
                 >
                   <option value="bottom" className="bg-zinc-900 text-zinc-100">Bottom (ล่าง)</option>
                   <option value="middle" className="bg-zinc-900 text-zinc-100">Middle (กลาง)</option>
@@ -540,7 +549,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
             {/* Karaoke (word-fill) burn option */}
             {hasWordTimings && (
-              <div className="p-2.5 rounded-lg bg-[#050507] border border-amber-500/30 space-y-2">
+              <div className="p-2.5 rounded-lg bg-zinc-950 border border-amber-500/30 space-y-2">
                 <label className="flex items-center justify-between cursor-pointer">
                   <span className="text-[11px] font-medium text-amber-300 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
@@ -550,7 +559,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     type="checkbox"
                     checked={karaoke}
                     onChange={(e) => setKaraoke(e.target.checked)}
-                    className="rounded border-zinc-600 bg-zinc-900 text-amber-500 focus:ring-0"
+                    className="w-4 h-4 rounded border-zinc-600 bg-zinc-900 text-amber-500 focus-visible:ring-2 focus-visible:ring-blue-400"
                   />
                 </label>
                 {karaoke && (
@@ -562,7 +571,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         onClick={() => onStyleChange({ ...style, highlightColor: col })}
                         style={{ backgroundColor: `#${col}` }}
                         aria-label={`Karaoke highlight color ${col}`}
-                        className={`w-4 h-4 rounded-full border border-white/20 transition-transform ${
+                        className={`w-6 h-6 rounded-full border border-white/20 transition-transform ${
                           style.highlightColor === col ? 'scale-125 ring-2 ring-amber-400' : 'hover:scale-110'
                         }`}
                       />
@@ -592,7 +601,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   <p className="text-sm font-bold text-emerald-300 flex items-center gap-1.5">
                     Hardsub Video (.mp4)
                     <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      ⚡ Fast Encode
+                      Fast Encode
                     </span>
                   </p>
                   <p className="text-xs text-zinc-400">
@@ -604,7 +613,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </button>
 
             {isFFmpegExporting && (
-              <div className="p-3 rounded-xl bg-[#050507] border border-emerald-500/40 space-y-2 text-xs">
+              <div className="p-3 rounded-xl bg-zinc-950 border border-emerald-500/40 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-emerald-400 font-medium animate-pulse min-w-0">
                     <Clock className="w-4 h-4 shrink-0" />

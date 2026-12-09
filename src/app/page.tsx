@@ -947,9 +947,9 @@ export default function Home() {
 
   // ----- Render -----
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-blue-600 overflow-x-clip">
+    <main className="min-h-dvh bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-blue-600 overflow-x-clip">
       {/* Header */}
-      <header className="border-b border-zinc-800 bg-zinc-900/60 backdrop-blur-xl sticky top-0 z-40 px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <header className="border-b border-zinc-800 bg-surface sticky top-0 z-40 px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="p-1.5 sm:p-2 rounded-xl bg-blue-600 text-white shrink-0"><Video className="w-4 h-4 sm:w-5 sm:h-5" /></div>
           <div className="min-w-0">
@@ -980,7 +980,7 @@ export default function Home() {
                 <button
                   onClick={handleWhisperGpuToggle}
                   aria-pressed={whisperGpuEnabled}
-                  className={`px-2 py-1.5 rounded-md text-xs font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                  className={`px-2.5 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
                     whisperGpuEnabled
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
                       : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
@@ -998,7 +998,7 @@ export default function Home() {
               <button
                 onClick={handleOnScreenTextToggle}
                 aria-pressed={includeOnScreenText}
-                className={`px-2 py-1.5 rounded-md text-xs font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                className={`px-2.5 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
                   includeOnScreenText
                     ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
@@ -1013,7 +1013,7 @@ export default function Home() {
               <button
                 onClick={handleKaraokeToggle}
                 aria-pressed={karaokeEnabled}
-                className={`px-2 py-1.5 rounded-md text-xs font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                className={`px-2.5 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
                   karaokeEnabled
                     ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
                     : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
@@ -1030,7 +1030,7 @@ export default function Home() {
           {selectedFile && !isLoading && (
             <button
               onClick={handleTranslate}
-              className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs flex items-center gap-1.5 shadow-md shadow-blue-600/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0"
+              className="px-3 sm:px-3.5 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               title="เริ่มถอดเสียงและแปลซับไตเติลด้วย Gemini AI"
             >
               <Sparkles className="w-3.5 h-3.5 fill-current" />
@@ -1046,7 +1046,7 @@ export default function Home() {
                 onClick={() => dispatch({ type: 'UNDO' })}
                 disabled={past.length === 0}
                 aria-label="Undo (Ctrl+Z)"
-                className="p-1.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-900 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors"
+                className="p-2.5 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors flex items-center justify-center"
                 title="ย้อนกลับ (Ctrl+Z)"
               >
                 <Undo2 className="w-3.5 h-3.5" />
@@ -1055,7 +1055,7 @@ export default function Home() {
                 onClick={() => dispatch({ type: 'REDO' })}
                 disabled={future.length === 0}
                 aria-label="Redo (Ctrl+Shift+Z)"
-                className="p-1.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-900 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors"
+                className="p-2.5 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors flex items-center justify-center"
                 title="ทำซ้ำ (Ctrl+Shift+Z)"
               >
                 <Redo2 className="w-3.5 h-3.5" />
@@ -1067,7 +1067,7 @@ export default function Home() {
           {subtitles.length > 0 && (
             <button
               onClick={() => dispatch({ type: 'SET_EXPORT_OPEN', payload: true })}
-              className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer shrink-0"
+              className="px-3 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               title="ส่งออกซับไตเติล (SRT / VTT / ฝังลงในวิดีโอ)"
             >
               <Download className="w-3.5 h-3.5" />
@@ -1078,7 +1078,7 @@ export default function Home() {
           {/* Upload New File Button */}
           {(selectedFile || subtitles.length > 0) && (
             <label
-              className="text-xs text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              className="text-xs text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 px-2.5 py-2 sm:py-1.5 min-h-11 sm:min-h-0 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               title="เปลี่ยนหรืออัปโหลดไฟล์วิดีโอใหม่"
               aria-label="Upload a video/audio file"
             >
@@ -1103,8 +1103,8 @@ export default function Home() {
       {/* Main Content */}
       <div className="relative flex-1 max-w-[1400px] w-full mx-auto p-3 sm:p-5 flex flex-col gap-4 min-h-0">
         {isLoading && (
-          <div className="absolute inset-0 z-30 flex items-start justify-center pt-3 bg-zinc-950/70 backdrop-blur-sm" aria-live="polite" role="status">
-            <div className="w-full max-w-3xl p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-2xl space-y-3">
+          <div className="absolute inset-0 z-30 flex items-start justify-center pt-3 bg-zinc-950/80" aria-live="polite" role="status">
+            <div className="w-full max-w-3xl p-4 rounded-2xl bg-surface-2 border border-border shadow-lg space-y-3">
               <div className="flex items-center justify-between text-xs gap-3">
                 <div className="flex items-center gap-2 text-blue-400 font-medium min-w-0">
                   <Clock className="w-4 h-4 animate-spin shrink-0" />
@@ -1123,8 +1123,8 @@ export default function Home() {
                 <div
                   className={`h-full transition-all duration-500 ease-out ${
                     progressPercent >= 90
-                      ? 'bg-gradient-to-r from-blue-600 via-cyan-400 to-blue-500 animate-pulse'
-                      : 'bg-blue-500'
+                      ? 'bg-blue-500 animate-pulse'
+                      : 'bg-blue-600'
                   }`}
                   style={{ width: `${progressPercent}%` }}
                 />
@@ -1152,7 +1152,7 @@ export default function Home() {
               <Upload className="w-4 h-4" /> Select File
               <input type="file" accept="video/*,audio/*" onChange={handleFileSelect} className="hidden" />
             </label>
-            <p className="text-[11px] text-zinc-600">Subtitle text saves locally as you edit.</p>
+            <p className="text-[11px] text-zinc-500">Subtitle text saves locally as you edit.</p>
           </div>
         )}
 
@@ -1186,7 +1186,7 @@ export default function Home() {
 
               {/* Chunk strip: in-flow card on mobile, floating on desktop */}
               {chunkStatuses.length > 0 && (
-                <div className="relative mx-3 mt-3 flex items-center gap-3 rounded-xl bg-[rgba(10,14,20,.7)] border border-white/10 backdrop-blur px-3 py-2 xl:mx-0 xl:mt-0 xl:absolute xl:top-2 xl:left-3 xl:right-[352px] z-20">
+                <div className="relative mx-3 mt-3 flex items-center gap-3 rounded-xl bg-surface/95 border border-border px-3 py-2 xl:mx-0 xl:mt-0 xl:absolute xl:top-2 xl:left-3 xl:right-[352px] z-20">
                   <span className="font-mono text-[11px] text-zinc-400 shrink-0">แปลแล้ว {chunkStatuses.length} ท่อน:</span>
                   <div className="flex gap-1 flex-1">
                     {chunkStatuses.map((s, i) => (
@@ -1207,31 +1207,31 @@ export default function Home() {
               {/* Task banners: stacked cards on mobile, floating glass on desktop */}
               <div className="relative mx-3 mt-3 flex flex-col gap-2 xl:mx-0 xl:mt-0 xl:absolute xl:z-20 xl:bottom-[152px] xl:left-3 xl:right-[352px]">
                 {!selectedFile && subtitles.length > 0 && (
-                  <div className="rounded-xl px-4 py-3 border border-indigo-400/40 bg-[rgba(20,24,54,.85)] backdrop-blur text-indigo-200 text-xs flex items-center justify-between gap-3">
+                  <div className="rounded-xl px-4 py-3 border border-indigo-400/40 bg-surface-2 text-indigo-200 text-xs flex items-center justify-between gap-3">
                     <span className="truncate">ซับบันทึกไว้ครบ ({subtitles.length} cues) — เชื่อมไฟล์วิดีโอเพื่อดูพรีวิวต่อ</span>
-                    <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center gap-1.5 shrink-0">
+                    <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1.5 shrink-0">
                       <Upload className="w-3.5 h-3.5" /> เชื่อมต่อ
                       <input type="file" accept="video/*,audio/*" onChange={handleFileSelect} className="hidden" />
                     </label>
                   </div>
                 )}
                 {isLargeFile && !isLoading && !error && (
-                  <div className="rounded-xl px-4 py-2.5 border border-amber-400/30 bg-[rgba(26,18,4,.8)] backdrop-blur text-amber-200 text-xs">
+                  <div className="rounded-xl px-4 py-2.5 border border-amber-400/30 bg-surface-2 text-amber-200 text-xs">
                     ไฟล์ใหญ่ ({(selectedFile!.size / (1024 * 1024)).toFixed(0)}MB) — สกัดเสียงแบบแบ่งท่อนขนาน
                   </div>
                 )}
                 {error && (
-                  <div className="rounded-xl px-4 py-3 border border-rose-400/40 bg-[rgba(40,8,14,.85)] backdrop-blur text-rose-200 text-xs flex items-center justify-between gap-3">
+                  <div className="rounded-xl px-4 py-3 border border-rose-400/40 bg-surface-2 text-rose-200 text-xs flex items-center justify-between gap-3">
                     <span className="truncate">{error}</span>
                     {selectedFile && !isLoading && (
-                      <button onClick={handleTranslate} className="px-3 py-1.5 rounded-lg bg-rose-500/30 hover:bg-rose-500/50 text-white font-semibold text-xs shrink-0 border border-rose-400/40">
+                      <button onClick={handleTranslate} className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-xs shrink-0 border border-rose-500/40 transition-colors">
                         Retry
                       </button>
                     )}
                   </div>
                 )}
                 {failedChunkCount > 0 && !isLoading && (
-                  <div className="rounded-xl px-4 py-3 border border-amber-400/40 bg-[rgba(26,18,4,.85)] backdrop-blur text-amber-200 text-xs flex items-center justify-between gap-3">
+                  <div className="rounded-xl px-4 py-3 border border-amber-400/40 bg-surface-2 text-amber-200 text-xs flex items-center justify-between gap-3">
                     <span className="min-w-0">
                       <b className="block text-[12.5px]">ท่อนแปลล้มเหลว {failedChunkCount} ท่อน</b>
                       <span className="opacity-85">ท่อนอื่นใช้งานได้ปกติ</span>
@@ -1245,8 +1245,8 @@ export default function Home() {
 
               {/* Glass rail: Timeline on top, SubtitleEditor below (every viewport —
                   the Timeline never covers the video) */}
-              <aside className="relative mt-3 h-[60svh] xl:mt-0 xl:h-auto xl:absolute xl:top-0 xl:right-0 xl:bottom-0 xl:w-[340px] z-20 rounded-2xl overflow-hidden border border-white/10 bg-[rgba(8,11,17,.92)] backdrop-blur-xl shadow-2xl flex flex-col">
-                <div className="shrink-0 mx-2 mt-2 rounded-xl bg-[rgba(10,14,20,.6)] border border-white/10 p-2">
+              <aside className="relative mt-3 h-[60svh] xl:mt-0 xl:h-auto xl:absolute xl:top-0 xl:right-0 xl:bottom-0 xl:w-[340px] z-20 rounded-2xl overflow-hidden border border-border bg-surface flex flex-col">
+                <div className="shrink-0 mx-2 mt-2 rounded-xl bg-surface-2 border border-border p-2">
                   <Timeline selectedFile={selectedFile} currentTime={currentTime} duration={videoDuration} subtitles={subtitles} onSeek={handleJumpToTime} activeId={activeSubtitle?.id ?? null} onUpdateSub={handleTimelineUpdateSub} onDragStart={pushHistory} sharedPeaks={waveformPeaks} onDecodeError={() => showToast('ไม่สามารถถอดรหัสเสียงสำหรับ waveform ได้ (ไฟล์อาจใหญ่เกินหรือ codec ไม่รองรับ) — Timeline ยังใช้งานได้ปกติ', 'info')} />
                 </div>
                 <div className="flex-1 min-h-0">
@@ -1274,7 +1274,7 @@ export default function Home() {
 
       {/* Keyboard Shortcuts */}
       {isShortcutsModalOpen && (
-        <div className="fixed top-16 right-4 z-50 w-72 max-w-[calc(100vw-2rem)] bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl p-4 space-y-3">
+        <div className="fixed top-16 right-4 z-50 w-72 max-w-[calc(100vw-2rem)] bg-surface-2 border border-border rounded-2xl shadow-lg p-4 space-y-3">
           <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
             <h3 className="text-xs font-bold text-zinc-100">Keyboard Shortcuts</h3>
             <button onClick={() => dispatch({ type: 'SET_SHORTCUTS_OPEN', payload: false })} className="text-zinc-400 hover:text-zinc-100 text-xs">Esc</button>
@@ -1301,7 +1301,7 @@ export default function Home() {
       {/* Toast: full-width banner above the home indicator on phones,
           corner card from sm: up. */}
       {toast && (
-        <div className="fixed z-[60] inset-x-3 bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium animate-fade-in" role="status" aria-live="polite"
+        <div className="fixed z-[60] inset-x-3 bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm px-4 py-3 rounded-xl border shadow-lg text-xs font-medium" role="status" aria-live="polite"
           style={{
             background: 'var(--surface-2)',
             borderColor: toast.type === 'success' ? 'var(--ok)' : toast.type === 'error' ? 'var(--err)' : 'var(--accent)',

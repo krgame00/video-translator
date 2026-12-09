@@ -98,11 +98,32 @@ async function testAbortUpload() {
   console.assert(fetchMock.mock.calls.length === 2, `must stop remaining chunks on abort (got ${fetchMock.mock.calls.length})`);
 }
 
+async function testNonJson413Response() {
+  fetchMock.mockClear();
+  fetchMock
+    .mockResolvedValueOnce(jsonRes({ success: true, uploadId: 'ul_413' }))
+    .mockResolvedValueOnce({
+      status: 413,
+      ok: false,
+      text: async () => 'Request Entity Too Large',
+    } as unknown as Response);
+
+  const file = new Blob([new Uint8Array(10)]);
+  let msg = '';
+  try {
+    await uploadFileInChunks({ file, chunkSize: 5 });
+  } catch (e) {
+    msg = (e as Error).message;
+  }
+  console.assert(msg.includes('413'), `non-JSON 413 must surface readable HTTP 413 error (got: ${msg})`);
+}
+
 async function testChunkedUploader() {
   await testHappyPath();
   await testInitFailure();
   await testChunkFailure();
   await testAbortUpload();
+  await testNonJson413Response();
   console.log('✅ chunkedUploader unit tests passed successfully!');
 }
 

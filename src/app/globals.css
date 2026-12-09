@@ -16,7 +16,7 @@
   --muted: oklch(0.66 0.015 250);
 
   /* brand -- primary = instrument cobalt, accent = signal amber */
-  --primary: oklch(0.65 0.15 250);
+  --primary: oklch(0.51 0.18 255);
   --primary-bright: oklch(0.72 0.13 250);
   --accent: oklch(0.72 0.16 78);
 
@@ -44,7 +44,7 @@
   --color-zinc-200: oklch(0.84 0.01 250);
   --color-zinc-300: oklch(0.78 0.012 250);
   --color-zinc-400: var(--muted);
-  --color-zinc-500: oklch(0.55 0.012 250);
+  --color-zinc-500: oklch(0.59 0.012 250);
   --color-zinc-600: oklch(0.44 0.01 250);
   --color-zinc-700: oklch(0.34 0.01 250);
   --color-zinc-800: var(--border);
@@ -55,7 +55,7 @@
   /* primary = cobalt */
   --color-blue-300: oklch(0.78 0.11 250);
   --color-blue-400: oklch(0.72 0.13 250);
-  --color-blue-500: oklch(0.68 0.14 250);
+  --color-blue-500: oklch(0.55 0.17 255);
   --color-blue-600: var(--primary);
   --color-blue-700: oklch(0.56 0.14 250);
   --color-blue-950: oklch(0.16 0.06 250);
@@ -65,7 +65,8 @@
   --color-purple-300: oklch(0.8 0.12 78);
   --color-purple-400: var(--accent);
   --color-purple-500: oklch(0.66 0.16 78);
-  --color-purple-600: oklch(0.6 0.15 78);
+  --color-purple-600: oklch(0.52 0.14 78);
+  --color-purple-700: oklch(0.45 0.13 78);
   --color-purple-950: oklch(0.18 0.05 78);
 
   --color-cyan-400: oklch(0.74 0.11 210); /* informational links */
@@ -124,9 +125,24 @@ body {
   border-radius: var(--radius-pill);
 }
 
+/* Keyboard-only focus ring floor (Hallmark The Floor) */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary-bright);
+  outline-offset: 2px;
+}
+
 @keyframes spin-slow {
   to { transform: rotate(360deg); }
 }
 .animate-spin-slow {
   animation: spin-slow 2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

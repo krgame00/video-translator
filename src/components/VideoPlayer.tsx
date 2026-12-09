@@ -9,7 +9,7 @@ import {
   FONT_SIZE_OPTIONS,
 } from '@/lib/subtitleStyle';
 import { ASS_BASE_PLAY_RES_Y } from '@/lib/assBuilder';
-import { Settings, Type, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { Settings, Type, Play, Pause, Volume2, VolumeX, X } from 'lucide-react';
 
 interface VideoPlayerProps {
   videoUrl: string | null;
@@ -208,7 +208,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       className={
         fill
           ? 'absolute inset-0 w-full h-full bg-black overflow-hidden group flex items-center justify-center'
-          : 'relative w-full aspect-video max-h-[70svh] bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl group flex items-center justify-center'
+          : 'relative w-full aspect-video max-h-[70svh] bg-black rounded-2xl overflow-hidden border border-border group flex items-center justify-center'
       }
       style={fill ? undefined : videoAspect ? { aspectRatio: String(videoAspect) } : undefined}
     >
@@ -238,7 +238,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {/* Subtitle Overlay Style Settings Trigger */}
           <button
             onClick={() => setShowSettings(!showSettings)}
-            className="absolute top-4 right-4 z-20 p-2 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 text-zinc-300 hover:text-white transition-opacity opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute top-4 right-4 z-20 p-2.5 sm:p-2 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg bg-surface/90 border border-border text-zinc-300 hover:text-white transition-opacity opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 flex items-center justify-center"
             title="Subtitle Display Settings"
           >
             <Settings className="w-4 h-4" />
@@ -246,13 +246,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
           {/* Style Customizer Panel — writes to the SHARED style state */}
           {showSettings && (
-            <div className="absolute top-14 right-4 z-30 p-3 rounded-xl bg-zinc-900/95 border border-zinc-800 backdrop-blur-xl text-xs space-y-2.5 shadow-2xl w-60 max-h-[80%] overflow-y-auto custom-scrollbar text-zinc-200">
+            <div className="absolute top-14 right-4 z-30 p-3 rounded-xl bg-surface-2 border border-border text-xs space-y-2.5 shadow-lg w-60 max-h-[80%] overflow-y-auto custom-scrollbar text-zinc-200">
               <div className="flex items-center justify-between text-zinc-400 font-medium">
                 <span className="flex items-center gap-1">
                   <Type className="w-3.5 h-3.5 text-blue-400" />
                   <span>Subtitle Style</span>
                 </span>
-                <button onClick={() => setShowSettings(false)} className="text-zinc-500 hover:text-white">✕</button>
+                <button onClick={() => setShowSettings(false)} aria-label="Close subtitle style settings" className="p-2 sm:p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"><X className="w-3.5 h-3.5" /></button>
               </div>
 
               {/* Font Size Selector */}
@@ -281,7 +281,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                     value={style.fontName || 'Itim'}
                     onChange={(e) => onStyleChange({ ...style, fontName: e.target.value })}
                     style={{ colorScheme: 'dark' }}
-                    className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-[10px] text-zinc-100 focus:outline-none max-w-[130px]"
+                    className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-1 text-[10px] text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 max-w-[130px]"
                   >
                     {fonts.map((f) => (
                       <option key={f} value={f}>{f}</option>
@@ -300,7 +300,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                       onClick={() => onStyleChange({ ...style, primaryColor: col })}
                       style={{ backgroundColor: `#${col}` }}
                       aria-label={`Text color ${col}`}
-                      className={`w-4 h-4 rounded-full border border-white/20 transition-transform ${
+                      className={`w-6 h-6 rounded-full border border-white/20 transition-transform ${
                         style.primaryColor === col ? 'scale-125 ring-2 ring-blue-500' : 'hover:scale-110'
                       }`}
                     />
@@ -397,11 +397,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {/* Slim floating control bar (fill mode): play, clock, seek, mute —
               sits directly under the caption like a cinema subtitle bar */}
           {fill && (
-            <div className="absolute bottom-2 left-3 right-3 z-20 flex items-center gap-3 rounded-xl bg-[rgba(10,14,20,.72)] border border-white/10 backdrop-blur px-3 py-2">
+            <div className="absolute bottom-2 left-3 right-3 z-20 flex items-center gap-3 rounded-xl bg-surface/90 border border-border px-3 py-2">
               <button
                 onClick={togglePlay}
                 aria-label={playing ? 'Pause' : 'Play'}
-                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors"
+                className="w-11 h-11 sm:w-8 sm:h-8 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors"
               >
                 {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               </button>
@@ -430,7 +430,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               <button
                 onClick={() => setMuted((m) => !m)}
                 aria-label={muted ? 'Unmute' : 'Mute'}
-                className="text-zinc-300 hover:text-white shrink-0 transition-colors"
+                className="p-2.5 sm:p-1.5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 rounded-lg text-zinc-300 hover:text-white shrink-0 transition-colors flex items-center justify-center"
               >
                 {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
@@ -440,7 +440,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       ) : (
         <div className="text-center p-6 text-zinc-500">
           <p className="text-base font-medium">No Video Loaded</p>
-          <p className="text-xs text-zinc-600 mt-1">Upload a video to preview subtitles in real-time</p>
+          <p className="text-xs text-zinc-500 mt-1">Upload a video to preview subtitles in real-time</p>
         </div>
       )}
     </div>

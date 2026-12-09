@@ -2,6 +2,27 @@
 
 ## Current Status & Verification Log
 
+### [2026-12-09] HALLMARK UI V1 + RESIDUAL PATCH APPLIED — VERIFIED WORKING
+- **Status**: `VERIFIED WORKING` — Applied `hallmark-ui-fix.patch` + `hallmark-residual-ab65b6a-plus-v1.patch` cleanly on top of the HTTP 413 upload fix. Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors, 0 warnings), vitest ✅ 87/87 passed (26 files).
+- **What Landed**:
+  1. `DESIGN.md` & `src/app/globals.css`: Updated OKLCH Pre-Dawn Flight Deck tokens (`--primary` Instrument Cobalt, `--accent` Signal Amber, `--color-purple-700`, flat opaque surfaces, `.font-subtitle` reserved for subtitles).
+  2. UI components (`src/app/page.tsx`, `ExportModal.tsx`, `SubtitleEditor.tsx`, `SubtitleItemCard.tsx`, `VideoPlayer.tsx`, `ErrorBoundary.tsx`, `LanguageSelect.tsx`, `Timeline.tsx`): Applied WCAG AA white-text hover rules, darkened/solid button contrast, focus-visible rings, and flat surface polish while keeping the HTTP 413 3MB chunking fix intact.
+- **Verification Evidence**:
+  - `git apply`: Both `hallmark-ui-fix.patch` and `hallmark-residual-ab65b6a-plus-v1.patch` applied with 0 conflicts.
+  - `npx tsc --noEmit`: Exit 0.
+  - `npm run lint`: Exit 0 (0 errors, 0 warnings).
+  - `npm test`: 26 test files passed, 87/87 unit tests passed.
+- **Commit status**: not committed (user owns commit timing).
+
+### [2026-12-09] HARDSUB UPLOAD 413 "Request Entity Too Large" FIX — VERIFIED WORKING
+- **Status**: `VERIFIED WORKING` — Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors, 0 warnings), vitest ✅ 87/87 passed (26 files).
+- **Root Cause**: `ExportModal.tsx` had `LARGE_FILE_THRESHOLD = 100MB` and `chunkedUploader.ts` used `5MB` chunks. Any upload >4.5MB (or 5MB chunk) behind a 4.5MB reverse proxy / serverless payload limit received plain-text HTTP 413 `"Request Entity Too Large"`, causing `.json()` to throw `Unexpected token 'R', "Request En"... is not valid JSON`.
+- **Fix**:
+  1. `src/lib/chunkedUploader.ts`: Reduced default chunk size to `3MB` and added `readUploadJson()` to surface readable HTTP 413 / proxy errors instead of raw JSON parse crashes.
+  2. `src/components/ExportModal.tsx`: Lowered `LARGE_FILE_THRESHOLD` to `3MB` and added safe non-JSON error parsing on `/api/export-hardsub?action=prepare`.
+  3. `src/lib/chunkedUploader.test.ts`: Added `testNonJson413Response()` verifying HTTP 413 plain-text error handling.
+- **Commit status**: not committed (user owns commit timing).
+
 ### [2026-12-06] SPEECH DETECTION UPGRADE: LEVEL 1 (16kHz DSP + VAD) + LEVEL 3 (HYBRID RTX 5050 WHISPER GPU) — VERIFIED WORKING
 - **Status**: `VERIFIED WORKING` — Tested live on NVIDIA GeForce RTX 5050 (`compute_cap 12.0`, Blackwell) with `faster-whisper 1.2.1`, `ctranslate2 4.9.2`, CUDA 12.9 (`float16`), and Silero VAD. Quality gate clean: tsc ✅ (0 errors), eslint ✅ (0 errors, 0 warnings), vitest ✅ 87/87 passed (26 files).
 - **Level 1 (Browser Speech DSP + 16kHz + Silence-Aware VAD + Energy-Aware Gap Audit)**:
